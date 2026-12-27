@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Shahzada — Mughal Action-Platformer (2D &amp; 3D)</title>
+<title>Shahzada v67 3D — PBR, Atmospheric &amp; Cross-Platform</title>
 <style>
 /* ============================================================
    SHAHZADA — CLEAN BUILD
@@ -12028,9 +12028,28 @@ function moodLight(md, ox, oy) {
     const dx = md.shaft * H;
     const a = (.075 + .035 * Math.sin(gt * .35 + i * 1.7)) * (i % 2 ? .75 : 1);
     const g = X.createLinearGradient(bx, 0, bx + dx, H);
-    g.addColorStop(0, 'rgba(' + md.key + ',' + a + ')'); g.addColorStop(.75, 'rgba(' + md.key + ',' + (a * .35) + ')'); g.addColorStop(1, 'rgba(' + md.key + ',0)');
+    g.addColorStop(0, 'rgba(' + md.key + ',' + (a * 1.15) + ')'); g.addColorStop(.68, 'rgba(' + md.key + ',' + (a * .42) + ')'); g.addColorStop(1, 'rgba(' + md.key + ',0)');
     X.fillStyle = g;
     X.beginPath(); X.moveTo(bx - w0 / 2, -10); X.lineTo(bx + w0 / 2, -10); X.lineTo(bx + dx + w1 / 2, H); X.lineTo(bx + dx - w1 / 2, H); X.closePath(); X.fill();
+    if (typeof GFX !== 'undefined' && GFX.on && GFX.volumetric && typeof NOISE !== 'undefined') {
+      const cw0 = w0 * .42, cw1 = w1 * .42;
+      X.fillStyle = 'rgba(' + md.key + ',' + (a * .55) + ')';
+      X.beginPath(); X.moveTo(bx - cw0 / 2, -10); X.lineTo(bx + cw0 / 2, -10); X.lineTo(bx + dx + cw1 / 2, H); X.lineTo(bx + dx - cw1 / 2, H); X.closePath(); X.fill();
+      for (let m = 0; m < 3; m++) {
+        const mf = ((m * .33 + gt * .028 + i * .19) % 1);
+        const mx = bx + dx * mf, my = mf * H;
+        const mw = (w0 + (w1 - w0) * mf) * .55;
+        const ma = (.045 + .035 * NOISE.fbm2(i * 1.3 + mf * 3, gt * .25, 2)) * (1 - mf * .5);
+        const mg = X.createRadialGradient(mx, my, 4, mx, my, mw);
+        mg.addColorStop(0, 'rgba(' + md.key + ',' + ma.toFixed(3) + ')');
+        mg.addColorStop(1, 'rgba(' + md.key + ',0)');
+        X.fillStyle = mg; X.fillRect(mx - mw, my - mw * .55, mw * 2, mw * 1.1);
+      }
+      const fg = X.createRadialGradient(bx + dx, H * .92, 6, bx + dx, H * .92, w1 * .55);
+      fg.addColorStop(0, 'rgba(' + md.key + ',' + (a * .85) + ')');
+      fg.addColorStop(1, 'rgba(' + md.key + ',0)');
+      X.fillStyle = fg; X.fillRect(bx + dx - w1 * .6, H * .75, w1 * 1.2, H * .28);
+    }
     // dust turning in the beam
     for (let k = 0; k < 7; k++) {
       const f = ((k * 0.137 + i * 0.29 + gt * 0.018 * (1 + k % 3)) % 1);
@@ -12039,12 +12058,50 @@ function moodLight(md, ox, oy) {
       X.fillRect(px, py, 1.6, 1.6);
     }
   }
+  // Subtle downward volumetric cones under visible chandeliers & wall torches
+  if (typeof GFX !== 'undefined' && GFX.on && GFX.volumetric && G && G.torches) {
+    for (const t of G.torches) {
+      if (t.type !== 'chand' && t.type !== 'holder') continue;
+      const sx = t.x + ox, sy = t.y + oy;
+      if (sx < -80 || sx > W + 80 || sy < -80 || sy > H + 80) continue;
+      const coneH = t.type === 'chand' ? 120 : 72;
+      const cw = t.type === 'chand' ? 68 : 38;
+      const cg = X.createLinearGradient(sx, sy, sx, sy + coneH);
+      cg.addColorStop(0, 'rgba(255,196,105,.12)');
+      cg.addColorStop(1, 'rgba(255,196,105,0)');
+      X.fillStyle = cg;
+      X.beginPath(); X.moveTo(sx - 8, sy); X.lineTo(sx + 8, sy); X.lineTo(sx + cw, sy + coneH); X.lineTo(sx - cw, sy + coneH); X.closePath(); X.fill();
+    }
+  }
   X.restore();
+}
+function isFast2D() {
+  return (typeof W3D !== 'undefined' && W3D.ok === false) || (typeof GFX !== 'undefined' && GFX.lowPower);
 }
 function lightingPass() {
   if (!S.fx || !G || !G.theme) return;
   const amb = ambientFor(G.theme);
   if (amb <= .02) return;
+  if (isFast2D()) {
+    const md = MOOD[G.stage] || MOOD[0];
+    const ox = -Math.round(camx), oy = -Math.round(camy);
+    X.fillStyle = 'rgba(' + (md.shade || '20,10,28') + ',0.14)';
+    X.fillRect(0, 0, W, H);
+    if (G.torches) for (const t of G.torches) {
+      const sx = t.x + ox, sy = t.y - 7 + oy;
+      if (sx < -60 || sx > W + 60 || sy < -60 || sy > H + 60) continue;
+      X.fillStyle = 'rgba(255,180,88,0.12)';
+      X.beginPath(); X.arc(sx, sy, 48, 0, 6.283); X.fill();
+    }
+    if (G.exit) {
+      const sx = G.exit.x + ox, sy = G.exit.y + oy;
+      if (sx > -90 && sx < W + 90 && sy > -90 && sy < H + 90) {
+        X.fillStyle = 'rgba(255,216,130,0.12)';
+        X.beginPath(); X.arc(sx, sy, 74, 0, 6.283); X.fill();
+      }
+    }
+    return;
+  }
   const L = lightBuf(); if (!L) return;
   const ox = -Math.round(camx), oy = -Math.round(camy);
   L.globalCompositeOperation = 'source-over';
@@ -12470,8 +12527,10 @@ function doorArch(x, y, w, m) {
    4. Depth haze behind the level, and a per-stage colour grade with a
       soft vignette over the finished picture.
    ============================================================ */
+const IS_MOBILE_TIER = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || Math.min(innerWidth, innerHeight) <= 500;
+const IS_SMALL_PHONE = IS_MOBILE_TIER && Math.min(innerWidth, innerHeight) <= 420;
 let RS = 1;                       // render scale (device pixels per game pixel)
-let RS_CAP = 2.5;                 // lowered by the performance watchdog
+let RS_CAP = IS_SMALL_PHONE ? 1.0 : (IS_MOBILE_TIER ? 1.25 : 2.5); // lowered on mobile & by watchdog
 const PERF = { t: 0, n: 0, slow: 0 };
 function wantRS() {
   if (!S || !S.fx) return 1;
@@ -12492,6 +12551,7 @@ function perfWatch(dt) {
   if (PERF.t >= 2) {
     const avg = PERF.t / PERF.n;
     if (avg > 1 / 45 && RS > 1) { PERF.slow++; if (PERF.slow >= 2) { RS_CAP = Math.max(1, RS - .5); PERF.slow = 0; applyRS(); bakeReset(); } }
+    else if (avg > 1 / 38 && RS <= 1 && typeof GFX !== 'undefined' && GFX.softShadows) { PERF.slow++; if (PERF.slow >= 2) { GFX.softShadows = false; GFX.grain = false; PERF.slow = 0; } }
     else PERF.slow = 0;
     PERF.t = 0; PERF.n = 0;
   }
@@ -12617,6 +12677,11 @@ function hexA(hex, a) {
 function colourGrade() {
   if (!S.fx || !G) return;
   const gr = STAGE_GRADE[G.stage] || STAGE_GRADE[0];
+  if (isFast2D()) {
+    X.fillStyle = hexA(gr.tint, gr.a * 0.45);
+    X.fillRect(0, 0, W, H);
+    return;
+  }
   X.save();
   X.globalCompositeOperation = 'soft-light';
   X.fillStyle = hexA(gr.tint, gr.a * 1.35); X.fillRect(0, 0, W, H);
@@ -12624,6 +12689,38 @@ function colourGrade() {
   if (crisp) { X.fillStyle = 'rgba(0,0,0,' + crisp + ')'; X.fillRect(0, 0, W, H); }
   const desat = [0, 0, 0, 0, 0, 0, .14, .10, .10, 0, .12, .30][G.stage] || 0;
   if (desat) { X.globalCompositeOperation = 'saturation'; X.fillStyle = 'rgba(128,128,128,' + desat + ')'; X.fillRect(0, 0, W, H); }
+  // v65 — split-tone cinematic color grade + highlight lift + subtle film grain
+  if (typeof GFX !== 'undefined' && GFX.on && GFX.colorGrade && typeof W3D_GRADE !== 'undefined') {
+    const cg = W3D_GRADE[G.stage] || W3D_GRADE[0];
+    X.globalCompositeOperation = 'screen';
+    const hg = X.createRadialGradient(W * .5, H * .22, H * .1, W * .5, H * .38, W * .75);
+    hg.addColorStop(0, 'rgba(' + cg.hi + ',' + cg.hA + ')');
+    hg.addColorStop(1, 'rgba(' + cg.hi + ',0)');
+    X.fillStyle = hg; X.fillRect(0, 0, W, H);
+    // Subtle camera speed streaks when panning rapidly (motion blur cue)
+    if (GFX.motionBlur && typeof MBLUR !== 'undefined' && Math.abs(MBLUR.camVel) > 9) {
+      const sa = Math.min(.11, (Math.abs(MBLUR.camVel) - 9) * .009);
+      X.fillStyle = 'rgba(' + cg.hi + ',' + sa.toFixed(3) + ')';
+      for (let i = 0; i < 6; i++) {
+        const sy = ((i * 117 + Math.floor(gt * 60) * 31) % H);
+        const sx = ((i * 239 + Math.floor(gt * 90) * 73) % W);
+        X.fillRect(sx, sy, 34 + Math.abs(MBLUR.camVel) * 2.2, 1.2);
+      }
+    }
+    // Ultra-subtle film grain (pre-HUD, skipped on mobile/low-power)
+    if (GFX.grain !== false && cg.grain > 0 && typeof NOISE !== 'undefined') {
+      X.globalCompositeOperation = 'overlay';
+      X.fillStyle = 'rgba(255,255,255,' + cg.grain + ')';
+      const step = 48;
+      for (let y = 0; y < H; y += step) {
+        for (let x = 0; x < W; x += step) {
+          if (NOISE.hash2(x + Math.floor(gt * 24) * 7, y + Math.floor(gt * 24) * 13) > .78) {
+            X.fillRect(x, y, 2, 2);
+          }
+        }
+      }
+    }
+  }
   X.globalCompositeOperation = 'multiply';
   const vg = X.createRadialGradient(W / 2, H * .45, H * .45, W / 2, H * .5, H * .95);
   vg.addColorStop(0, 'rgba(255,255,255,1)'); vg.addColorStop(1, 'rgba(120,96,80,1)');
@@ -12928,7 +13025,11 @@ function render() {
     // Drawn after picks and the mote layer so they sit on the world, but
     // before guards/bosses/player so figures still occlude them when standing
     // in front.  Spit projectiles fly over tiles through this same pass.
+    if (typeof drawSubsurfaceGlow === 'function') drawSubsurfaceGlow();
+    if (typeof drawPlanarReflections === 'function') drawPlanarReflections();
     if (use3d) w3dShadows();
+    if (typeof recordMotionTrails === 'function') recordMotionTrails();
+    if (typeof drawMotionBlur === 'function') drawMotionBlur();
     drawAnimals();
     for (const g of G.guards) {
       if (g.boss && g.hp > 0) {
@@ -13042,6 +13143,7 @@ function render() {
   }
   // v51 — light and colour grade the world BEFORE the HUD (the HUD and
   // banners used to be dimmed by the lighting layer)
+  if (typeof updateAndDrawEnvParticles === 'function') updateAndDrawEnvParticles(1 / 60);
   lightingPass();
   colourGrade();
   // HUD
@@ -14930,6 +15032,108 @@ updPlayer = function () {
    before, on top of the 3D picture.
    Key 3 switches between 2D and 3D. Only River Wall uses 3D.
    ============================================================ */
+/* ============================================================
+   v65 — ENHANCED GFX PIPELINE
+   Toggle all enhanced visual passes live with key 4 (A/B compare).
+   ============================================================ */
+const GFX = {
+  on: true,
+  mobile: (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || Math.min(innerWidth, innerHeight) <= 500,
+  lowPower: ((typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || Math.min(innerWidth, innerHeight) <= 500) && Math.min(innerWidth, innerHeight) <= 420,
+  noise: true,
+  normalMap: true,
+  ao: true,
+  roughnessMap: true,
+  hdriSky: true,
+  softShadows: !(((typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || Math.min(innerWidth, innerHeight) <= 500) && Math.min(innerWidth, innerHeight) <= 420),
+  reflections: true,
+  sss: true,
+  envParticles: true,
+  volumetric: true,
+  motionBlur: true,
+  colorGrade: true,
+  grain: !((typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || Math.min(innerWidth, innerHeight) <= 500)
+};
+
+// Fast deterministic 2D procedural noise (value + tileable fBm + ridged)
+const NOISE = (() => {
+  function hash2(ix, iy) {
+    let n = Math.imul(ix | 0, 374761393) + Math.imul(iy | 0, 668265263);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  }
+  function smooth(t) { return t * t * (3 - 2 * t); }
+  function vnoise2(x, y, px, py) {
+    let x0 = Math.floor(x), y0 = Math.floor(y);
+    const fx = smooth(x - x0), fy = smooth(y - y0);
+    let x1 = x0 + 1, y1 = y0 + 1;
+    if (px) { x0 = ((x0 % px) + px) % px; x1 = ((x1 % px) + px) % px; }
+    if (py) { y0 = ((y0 % py) + py) % py; y1 = ((y1 % py) + py) % py; }
+    const a = hash2(x0, y0), b = hash2(x1, y0);
+    const c = hash2(x0, y1), d = hash2(x1, y1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  }
+  function fbm2(x, y, oct, px, py) {
+    let sum = 0, amp = 0.5, norm = 0, f = 1;
+    for (let i = 0; i < (oct || 3); i++) {
+      sum += amp * vnoise2(x * f, y * f, px ? px * f : 0, py ? py * f : 0);
+      norm += amp; amp *= 0.5; f *= 2;
+    }
+    return sum / (norm || 1);
+  }
+  function ridge2(x, y, oct, px, py) {
+    let sum = 0, amp = 0.5, norm = 0, f = 1;
+    for (let i = 0; i < (oct || 3); i++) {
+      const n = 1 - Math.abs(vnoise2(x * f, y * f, px ? px * f : 0, py ? py * f : 0) * 2 - 1);
+      sum += amp * n * n; norm += amp; amp *= 0.5; f *= 2;
+    }
+    return sum / (norm || 1);
+  }
+  return { hash2, vnoise2, fbm2, ridge2 };
+})();
+
+// Stage-tuned PBR material profiles
+const W3D_PBR = [
+  { rMin: .38, rMax: .76, metal: .04, nStr: 1.5, aoI: .65, env: .90, phys: false }, // 0 River Wall (damp sandstone)
+  { rMin: .52, rMax: .88, metal: .02, nStr: 1.6, aoI: .65, env: .78, phys: false }, // 1 Shalimar (brick & garden)
+  { rMin: .16, rMax: .42, metal: .14, nStr: 1.1, aoI: .55, env: 1.25, phys: true, clearcoat: .75, clearcoatRough: .14 }, // 2 Mirror Hall
+  { rMin: .34, rMax: .74, metal: .04, nStr: 1.7, aoI: .72, env: .95, phys: false }, // 3 Stepwell (wet stone)
+  { rMin: .66, rMax: .94, metal: .02, nStr: 1.8, aoI: .70, env: .68, phys: false }, // 4 Siege Camp (timber & earth)
+  { rMin: .18, rMax: .46, metal: .08, nStr: 1.1, aoI: .55, env: 1.15, phys: false }, // 5 Diwan (moonlit marble)
+  { rMin: .20, rMax: .48, metal: .22, nStr: 1.2, aoI: .58, env: 1.25, phys: true, clearcoat: .55, clearcoatRough: .20 }, // 6 Treasury (gold marble)
+  { rMin: .52, rMax: .86, metal: .02, nStr: 1.5, aoI: .62, env: .80, phys: false }, // 7 Rose Garden
+  { rMin: .68, rMax: .95, metal: .01, nStr: 1.8, aoI: .62, env: .72, phys: false }, // 8 Desert (dry sand/stone)
+  { rMin: .10, rMax: .32, metal: .06, nStr: 1.3, aoI: .52, env: 1.30, phys: true, clearcoat: .90, clearcoatRough: .10, iceSSS: true }, // 9 Frozen Pass (ice)
+  { rMin: .54, rMax: .90, metal: .02, nStr: 1.7, aoI: .70, env: .75, phys: false }, // 10 Jungle (mossy stone)
+  { rMin: .42, rMax: .80, metal: .10, nStr: 1.5, aoI: .65, env: .90, phys: false }  // 11 Throne
+];
+
+// Stage-tuned planar reflection settings
+const W3D_REFL = {
+  0: { alpha: .20, tint: '255,205,155', ripple: 1.8, stretch: .62 }, // River Wall
+  2: { alpha: .32, tint: '215,230,255', ripple: 0.0, stretch: .72 }, // Mirror Hall
+  3: { alpha: .22, tint: '140,235,210', ripple: 2.2, stretch: .66 }, // Stepwell
+  5: { alpha: .20, tint: '190,210,255', ripple: 0.0, stretch: .68 }, // Diwan
+  6: { alpha: .21, tint: '255,220,145', ripple: 0.0, stretch: .68 }, // Treasury
+  9: { alpha: .28, tint: '175,225,255', ripple: 0.5, stretch: .72 }  // Frozen Pass
+};
+
+// Stage-tuned color grading split-tone profiles
+const W3D_GRADE = [
+  { sh: '48,22,52', hi: '255,204,132', hA: .09, grain: .020 }, // 0 River Wall
+  { sh: '50,18,46', hi: '255,168,162', hA: .08, grain: .018 }, // 1 Shalimar
+  { sh: '16,28,58', hi: '216,232,255', hA: .10, grain: .016 }, // 2 Mirror Hall
+  { sh: '8,36,38',  hi: '162,255,224', hA: .08, grain: .020 }, // 3 Stepwell
+  { sh: '34,14,22', hi: '255,154,84',  hA: .10, grain: .024 }, // 4 Siege Camp
+  { sh: '12,18,56', hi: '182,202,255', hA: .09, grain: .020 }, // 5 Diwan
+  { sh: '42,24,10', hi: '255,220,126', hA: .11, grain: .018 }, // 6 Treasury
+  { sh: '38,16,44', hi: '255,196,174', hA: .08, grain: .018 }, // 7 Rose Garden
+  { sh: '58,32,12', hi: '255,212,130', hA: .11, grain: .022 }, // 8 Desert
+  { sh: '14,32,54', hi: '205,240,255', hA: .10, grain: .018 }, // 9 Frozen Pass
+  { sh: '10,34,20', hi: '168,244,162', hA: .08, grain: .020 }, // 10 Jungle
+  { sh: '40,12,24', hi: '255,196,120', hA: .10, grain: .022 }  // 11 Throne
+];
+
 const W3D = {
   on: true,            // player toggle (key 3)
   ok: null,            // null = not tried yet, false = WebGL unavailable
@@ -14940,7 +15144,8 @@ const W3D = {
   EYE: .30,            // eye height as a fraction of the screen
   // every stage is shown in 3D
   STAGES: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-  key: '', root: null, strips: [], crum: [], thin: new Map(), last: null
+  key: '', root: null, strips: [], crum: [], thin: new Map(), last: null,
+  envCache: new Map(), lights: null, pmrem: null, stageBuilt: -1
 };
 function w3dActive() {
   return W3D.on && W3D.ok !== false && G && !G.ride && W3D.STAGES.includes(G.stage) && typeof THREE !== 'undefined';
@@ -14953,13 +15158,229 @@ function w3dInit() {
     r.setPixelRatio(1);
     r.setClearColor(0x000000, 0);
     r.outputColorSpace = THREE.SRGBColorSpace;
+    try {
+      const gl = r.getContext();
+      const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      const rend = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : (gl ? gl.getParameter(gl.RENDERER) : ''));
+      if (/swiftshader|llvmpipe|software|microsoft basic render/i.test(rend)) {
+        r.dispose();
+        W3D.ok = false; W3D.on = false;
+        return false;
+      }
+    } catch (e) {}
+    r.shadowMap.enabled = !GFX.lowPower;
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.12;
     W3D.r = r; W3D.cvs = c;
     W3D.scene = new THREE.Scene();
     W3D.cam = new THREE.PerspectiveCamera(30, 16 / 9, 10, 4000);
+    try { W3D.pmrem = new THREE.PMREMGenerator(r); W3D.pmrem.compileEquirectangularShader(); } catch (e) { W3D.pmrem = null; }
     W3D.ok = true;
   } catch (e) { W3D.ok = false; }
   return W3D.ok;
 }
+// Procedural equirectangular HDRI sky map prefiltered through PMREMGenerator
+function w3dBuildHDRI(stage) {
+  if (!W3D.pmrem) return null;
+  if (W3D.envCache.has(stage)) return W3D.envCache.get(stage);
+  const th = THEMES[stage] || THEMES[0];
+  const md = (typeof MOOD !== 'undefined' && MOOD[stage]) || MOOD[0];
+  const w = 256, h = 128;
+  const can = document.createElement('canvas'); can.width = w; can.height = h;
+  const x = can.getContext('2d');
+  // Sky-to-ground gradient
+  const g = x.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0.0, th.a || '#1a2040');
+  g.addColorStop(0.46, th.b || '#c08050');
+  g.addColorStop(0.54, th.mid || '#503828');
+  g.addColorStop(1.0, th.far || '#1c1418');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  // Procedural fBm cloud wisps in upper hemisphere
+  const img = x.getImageData(0, 0, w, h);
+  const d = img.data;
+  const keyRgb = (md.key || '255,200,140').split(',').map(Number);
+  const sx = Math.max(.08, Math.min(.92, md.kx || .5));
+  const sy = Math.max(.06, Math.min(.42, md.ky > 0 ? md.ky * .45 + .14 : .16));
+  for (let py = 0; py < h; py++) {
+    const v = py / h;
+    for (let px = 0; px < w; px++) {
+      const u = px / w;
+      const i = (py * w + px) * 4;
+      if (v < 0.52) {
+        const cl = NOISE.fbm2(u * 8, v * 5, 3, 8, 5);
+        const cm = Math.max(0, (cl - 0.46) * 2.2) * (1 - Math.abs(v - 0.34) * 2.5);
+        if (cm > 0) {
+          d[i] = Math.min(255, d[i] + keyRgb[0] * cm * 0.28);
+          d[i + 1] = Math.min(255, d[i + 1] + keyRgb[1] * cm * 0.28);
+          d[i + 2] = Math.min(255, d[i + 2] + keyRgb[2] * cm * 0.28);
+        }
+        // Soft HDR sun/moon lobe
+        const du = Math.min(Math.abs(u - sx), 1 - Math.abs(u - sx));
+        const dv = v - sy;
+        const dist = Math.hypot(du * 1.4, dv);
+        const glow = Math.exp(-dist * dist * 42) * 0.95 + Math.exp(-dist * 7) * 0.32;
+        d[i] = Math.min(255, d[i] + keyRgb[0] * glow);
+        d[i + 1] = Math.min(255, d[i + 1] + keyRgb[1] * glow);
+        d[i + 2] = Math.min(255, d[i + 2] + keyRgb[2] * glow);
+      }
+    }
+  }
+  x.putImageData(img, 0, 0);
+  const equ = new THREE.CanvasTexture(can);
+  equ.mapping = THREE.EquirectangularReflectionMapping;
+  equ.colorSpace = THREE.SRGBColorSpace;
+  const rt = W3D.pmrem.fromEquirectangular(equ);
+  equ.dispose();
+  W3D.envCache.set(stage, rt.texture);
+  return rt.texture;
+}
+
+// Synthesize synced normalMap, roughnessMap, and crevice aoMap from painted stone canvas + procedural fBm
+function w3dPbrMaps(srcCan, stage) {
+  const pr = W3D_PBR[stage] || W3D_PBR[0];
+  const st = (typeof STONE !== 'undefined' && STONE[stage]) || { kind: 'ashlar' };
+  const scale = Math.min(1, (GFX.mobile ? 128 : 224) / Math.max(1, srcCan.width));
+  const w = Math.max(16, Math.round(srcCan.width * scale));
+  const h = Math.max(16, Math.round(srcCan.height * scale));
+  const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
+  const tx = tmp.getContext('2d');
+  tx.drawImage(srcCan, 0, 0, w, h);
+  const src = tx.getImageData(0, 0, w, h).data;
+  const lum = new Float32Array(w * h);
+  const alpha = new Float32Array(w * h);
+  const grainScale = st.kind === 'marble' ? 14 : (st.kind === 'timber' ? 28 : 22);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      const p = idx * 4;
+      const a = src[p + 3] / 255;
+      alpha[idx] = a;
+      const l = (src[p] * .299 + src[p + 1] * .587 + src[p + 2] * .114) / 255;
+      let n = 0;
+      if (st.kind === 'marble') n = (1 - Math.abs(NOISE.vnoise2(x / w * grainScale, y / h * grainScale) * 2 - 1)) * .18;
+      else if (st.kind === 'timber') n = NOISE.vnoise2(x / w * 6, y / h * grainScale) * .26;
+      else n = NOISE.vnoise2(x / w * grainScale, y / h * grainScale) * .24;
+      lum[idx] = Math.min(1, Math.max(0, l * .78 + n));
+    }
+  }
+  const nCan = document.createElement('canvas'); nCan.width = w; nCan.height = h;
+  const rCan = document.createElement('canvas'); rCan.width = w; rCan.height = h;
+  const aCan = document.createElement('canvas'); aCan.width = w; aCan.height = h;
+  const nCtx = nCan.getContext('2d'), rCtx = rCan.getContext('2d'), aCtx = aCan.getContext('2d');
+  const nImg = nCtx.createImageData(w, h), rImg = rCtx.createImageData(w, h), aImg = aCtx.createImageData(w, h);
+  const nd = nImg.data, rd = rImg.data, ad = aImg.data;
+  const sStr = pr.nStr * 2.2;
+  for (let y = 0; y < h; y++) {
+    const ym = Math.max(0, y - 1), yp = Math.min(h - 1, y + 1);
+    for (let x = 0; x < w; x++) {
+      const xm = Math.max(0, x - 1), xp = Math.min(w - 1, x + 1);
+      const idx = y * w + x;
+      const p = idx * 4;
+      const c = lum[idx];
+      // Sobel derivatives for tangent-space normal map
+      const tl = lum[ym * w + xm], tc = lum[ym * w + x], tr = lum[ym * w + xp];
+      const ml = lum[y * w + xm],                       mr = lum[y * w + xp];
+      const bl = lum[yp * w + xm], bc = lum[yp * w + x], br = lum[yp * w + xp];
+      const dx = (tr + 2 * mr + br - tl - 2 * ml - bl) * sStr;
+      const dy = (bl + 2 * bc + br - tl - 2 * tc - tr) * sStr;
+      const dz = 1;
+      const il = 1 / Math.hypot(dx, dy, dz);
+      nd[p]     = Math.round((-dx * il * .5 + .5) * 255);
+      nd[p + 1] = Math.round((dy * il * .5 + .5) * 255);
+      nd[p + 2] = Math.round((dz * il * .5 + .5) * 255);
+      nd[p + 3] = 255;
+      // Roughness: dark seams/mortar are rough, bright polished faces smoother
+      const rVar = NOISE.vnoise2(x / w * 12, y / h * 12) * .10;
+      const rough = Math.min(.96, Math.max(.08, pr.rMax - (pr.rMax - pr.rMin) * c + rVar));
+      const rv = Math.round(rough * 255);
+      rd[p] = rd[p + 1] = rd[p + 2] = rv; rd[p + 3] = 255;
+      // Crevice AO: darker wherever pixel luminance drops below local 3x3 average
+      const avg = (tl + tc + tr + ml + c + mr + bl + bc + br) / 9;
+      const crev = Math.max(0.45, Math.min(1, 1 - Math.max(0, avg - c) * 2.4));
+      const av = Math.round((alpha[idx] > 0.1 ? crev : 1) * 255);
+      ad[p] = ad[p + 1] = ad[p + 2] = av; ad[p + 3] = 255;
+    }
+  }
+  nCtx.putImageData(nImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+  aCtx.putImageData(aImg, 0, 0);
+  const mk = c => {
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.NoColorSpace;
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    return t;
+  };
+  return { normalMap: mk(nCan), roughnessMap: mk(rCan), aoMap: mk(aCan) };
+}
+
+// Create a PBR material matched to the stage (MeshPhysicalMaterial on reflective/ice stages)
+function w3dMakeMat(stage, opts) {
+  const pr = W3D_PBR[stage] || W3D_PBR[0];
+  const cfg = Object.assign({
+    vertexColors: true,
+    roughness: 1.0,
+    metalness: pr.metal,
+    normalScale: new THREE.Vector2(pr.nStr * .55, pr.nStr * .55),
+    aoMapIntensity: pr.aoI,
+    envMapIntensity: pr.env
+  }, opts || {});
+  if (pr.phys && typeof THREE.MeshPhysicalMaterial === 'function') {
+    cfg.clearcoat = pr.clearcoat || 0;
+    cfg.clearcoatRoughness = pr.clearcoatRough || 0.2;
+    if (pr.iceSSS) {
+      cfg.sheen = 0.55;
+      cfg.sheenColor = new THREE.Color(0x9be6ff);
+      cfg.sheenRoughness = 0.35;
+      cfg.emissive = new THREE.Color(0x13384a);
+      cfg.emissiveIntensity = 0.28;
+    }
+    return new THREE.MeshPhysicalMaterial(cfg);
+  }
+  return new THREE.MeshStandardMaterial(cfg);
+}
+
+// Stage-synced Hemisphere + soft shadow-casting Directional + 4 pooled Torch PointLights
+function w3dSetupLights(stage) {
+  const th = THEMES[stage] || THEMES[0];
+  const md = (typeof MOOD !== 'undefined' && MOOD[stage]) || MOOD[0];
+  if (!W3D.lights) {
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x332222, 1.55);
+    const dir = new THREE.DirectionalLight(0xffeedd, 1.55);
+    dir.castShadow = true;
+    const sMap = GFX.mobile ? 512 : 1024;
+    dir.shadow.mapSize.set(sMap, sMap);
+    dir.shadow.radius = GFX.mobile ? 2.5 : 4;
+    dir.shadow.bias = -0.0012;
+    dir.shadow.camera.near = 10;
+    dir.shadow.camera.far = 1200;
+    const s = 420;
+    dir.shadow.camera.left = -s; dir.shadow.camera.right = s;
+    dir.shadow.camera.top = s; dir.shadow.camera.bottom = -s;
+    W3D.scene.add(hemi, dir, dir.target);
+    const points = [];
+    const maxPts = GFX.mobile ? 2 : 4;
+    for (let i = 0; i < maxPts; i++) {
+      const pl = new THREE.PointLight(0xffa84c, 0, 220, 1.4);
+      W3D.scene.add(pl);
+      points.push(pl);
+    }
+    W3D.lights = { hemi, dir, points };
+  }
+  const L = W3D.lights;
+  const keyRgb = (md.key || '255,210,150').split(',').map(Number);
+  L.hemi.color.set(th.b || '#b0c0d0');
+  L.hemi.groundColor.set(th.far || '#3a2a24');
+  L.hemi.intensity = th.night ? 1.25 : 1.65;
+  L.dir.color.setRGB(keyRgb[0] / 255, keyRgb[1] / 255, keyRgb[2] / 255);
+  L.dir.intensity = th.night ? 1.15 : 1.6;
+  L.dir.castShadow = GFX.on && GFX.softShadows;
+  // Build & attach procedural HDRI environment map
+  W3D.scene.environment = (GFX.on && GFX.hdriSky) ? w3dBuildHDRI(stage) : null;
+  W3D.stageBuilt = stage;
+}
+
 // a solid block for the 3D world (gates, stairs and crumbling floor are handled separately)
 function w3dSolid(c, r) {
   if (c < 0 || c >= G.cols || r >= G.rows) return true;
@@ -15154,19 +15575,29 @@ function w3dBlock(B, c, r, u0, pw, ph, solid) {
   const zf = W3D.ZF, zb = -W3D.ZB, fold = T * .96;   // depth folds back across one cell of artwork
   const U = x => (x - u0) / pw, V = y => 1 - y / ph;
   // light per face: front, top, bottom, side — and a darker back edge for depth
-  const quad = (p, uv, k0, k1) => {
+  // Per-vertex 3D neighborhood ambient occlusion on exposed corners
+  const aoK = (dc1, dr1, dc2, dr2) => {
+    if (!GFX.on || !GFX.ao) return 1;
+    const s1 = solid(c + dc1, r + dr1) ? 1 : 0;
+    const s2 = solid(c + dc2, r + dr2) ? 1 : 0;
+    const sc = solid(c + dc1, r + dr2) ? 1 : 0;
+    const occ = (s1 && s2) ? 3 : (s1 + s2 + sc);
+    return occ === 0 ? 1.0 : occ === 1 ? 0.87 : occ === 2 ? 0.74 : 0.62;
+  };
+  const quad = (p, uv, k0, k1, aoArr) => {
     const base = B.pos.length / 3;
     for (let i = 0; i < 4; i++) {
       B.pos.push(p[i][0], -p[i][1], p[i][2]);
       B.uv.push(uv[i][0], uv[i][1]);
-      const k = (i < 2 ? k0 : k1);
+      const k = (i < 2 ? k0 : k1) * (aoArr ? aoArr[i] : 1);
       B.col.push(k, k * .97, k * .93);
     }
     B.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
-  // front (always)
+  // front (always) with corner AO
   quad([[x0, y0, zf], [x0, y1, zf], [x1, y1, zf], [x1, y0, zf]],
-       [[U(x0), V(y0)], [U(x0), V(y1)], [U(x1), V(y1)], [U(x1), V(y0)]], 1, 1);
+       [[U(x0), V(y0)], [U(x0), V(y1)], [U(x1), V(y1)], [U(x1), V(y0)]], 1, 1,
+       [aoK(-1, 0, 0, -1), aoK(-1, 0, 0, 1), aoK(1, 0, 0, 1), aoK(1, 0, 0, -1)]);
   // top
   if (!solid(c, r - 1)) quad([[x1, y0, zf], [x1, y0, zb], [x0, y0, zb], [x0, y0, zf]],
        [[U(x1), V(y0)], [U(x1), V(y0 + fold)], [U(x0), V(y0 + fold)], [U(x0), V(y0)]], 1, .55);
@@ -15184,15 +15615,22 @@ function w3dGeom(B) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2));
+  g.setAttribute('uv2', new THREE.Float32BufferAttribute(B.uv, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(B.col, 3));
   g.setIndex(B.idx);
+  g.computeVertexNormals();
   return g;
 }
 function w3dClear() {
   if (W3D.root) {
     W3D.root.traverse(o => {
       if (o.geometry) o.geometry.dispose();
-      if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+      if (o.material) {
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap']) {
+          if (o.material[k]) { o.material[k].dispose(); o.material[k] = null; }
+        }
+        o.material.dispose();
+      }
     });
     W3D.scene.remove(W3D.root);
   }
@@ -15206,7 +15644,7 @@ function w3dBuild() {
   W3D.enclosed = roof / G.cols >= .6;
   const root = new THREE.Group();
   W3D.root = root; W3D.scene.add(root);
-  W3D.tscale = Math.min(2, Math.max(1.25, RS));
+  W3D.tscale = GFX.mobile ? 1.0 : Math.min(2, Math.max(1.25, RS));
   const cols = BAKE.COLS, n = Math.ceil(G.cols / cols);
   const pw = cols * T, ph = G.rows * T;
   for (let ci = 0; ci < n; ci++) {
@@ -15214,9 +15652,11 @@ function w3dBuild() {
     const B = { pos: [], uv: [], col: [], idx: [] };
     for (let r = 0; r < G.rows; r++) for (let c = c0; c <= c1; c++)
       if (w3dSolid(c, r)) w3dBlock(B, c, r, c0 * T, pw, ph, w3dSolid);
-    // stone blocks: material gets its picture the first time the strip comes into view
-    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x000000 });
+    // stone blocks: PBR material gets its picture + normal/roughness/AO maps on first view
+    const mat = w3dMakeMat(G.stage, { color: 0x000000 });
     const mesh = new THREE.Mesh(w3dGeom(B), mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.renderOrder = 2;
     root.add(mesh);
     // arcade layer: hangs behind the play line under each floor
@@ -15257,8 +15697,11 @@ function w3dBuild() {
       uvA.setY(i, 1 - (vy - r * T) / T);
     }
     uvA.needsUpdate = true;
-    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, map: w3dTex(can), transparent: true });
+    const cpbr = w3dPbrMaps(can, G.stage);
+    const mat = w3dMakeMat(G.stage, { map: w3dTex(can), normalMap: cpbr.normalMap, roughnessMap: cpbr.roughnessMap, aoMap: cpbr.aoMap, transparent: true });
     const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.renderOrder = 3;
     root.add(mesh);
     W3D.crum.push({ c, r, mesh });
@@ -15288,6 +15731,37 @@ function w3dDraw(c0, c1, cx, cy) {
     W3D.key = key; w3dBuild();
     const hz = (G.theme && (G.theme.b || G.theme.far)) || '#b08060';
     W3D.scene.fog = new THREE.Fog(new THREE.Color(hz), W3D.D - 10, W3D.D + 520);
+    w3dSetupLights(G.stage);
+  }
+  if (W3D.lights) {
+    const md = (typeof MOOD !== 'undefined' && MOOD[G.stage]) || MOOD[0];
+    const kxDir = (md.kx - 0.5) * 260;
+    const tx = cx + W * 0.5, ty = -(cy + H * 0.5);
+    W3D.lights.dir.position.set(tx + kxDir, ty + 240, 260);
+    W3D.lights.dir.target.position.set(tx, ty - 20, -20);
+    W3D.lights.dir.target.updateMatrixWorld();
+    W3D.lights.dir.castShadow = GFX.on && GFX.softShadows;
+    // Place 4 pooled PointLights on nearest visible torches/braziers
+    const cands = [];
+    if (G.torches) for (const t of G.torches) {
+      const dx = t.x - tx;
+      if (Math.abs(dx) < W * 0.72) cands.push({ x: t.x, y: -(t.y - 10), d: Math.abs(dx), k: 1 });
+    }
+    if (G.props) for (const p of G.props) {
+      if (p.fn !== 'drawBrazier') continue;
+      const dx = p.x - tx;
+      if (Math.abs(dx) < W * 0.72) cands.push({ x: p.x, y: -(p.y - 18), d: Math.abs(dx), k: .9 });
+    }
+    cands.sort((a, b) => a.d - b.d);
+    const fl = .88 + Math.sin(gt * 11.7) * .08 + Math.sin(gt * 6.3) * .04;
+    for (let i = 0; i < W3D.lights.points.length; i++) {
+      const pl = W3D.lights.points[i];
+      if (i < cands.length && GFX.on) {
+        pl.position.set(cands[i].x, cands[i].y, 28);
+        pl.intensity = 2.6 * cands[i].k * fl;
+      } else pl.intensity = 0;
+    }
+    W3D.scene.environment = (GFX.on && GFX.hdriSky) ? w3dBuildHDRI(G.stage) : null;
   }
   const r = W3D.r;
   if (W3D.cvs.width !== cv.width || W3D.cvs.height !== cv.height) r.setSize(cv.width, cv.height, false);
@@ -15296,8 +15770,15 @@ function w3dDraw(c0, c1, cx, cy) {
   let painted = 0;
   for (const st of W3D.strips) {
     const near = st.ci >= s0 && st.ci <= s1;
-    if (near && !st.ready && painted < 2) {
-      st.mesh.material.map = w3dTex(w3dPaint(st.ci, 'solid', W3D.tscale));
+    if (near && !st.ready && painted < 1) {
+      const solidCan = w3dPaint(st.ci, 'solid', W3D.tscale);
+      st.mesh.material.map = w3dTex(solidCan);
+      if (GFX.on && (GFX.normalMap || GFX.roughnessMap || GFX.ao)) {
+        const pbr = w3dPbrMaps(solidCan, G.stage);
+        st.mesh.material.normalMap = GFX.normalMap ? pbr.normalMap : null;
+        st.mesh.material.roughnessMap = GFX.roughnessMap ? pbr.roughnessMap : null;
+        st.mesh.material.aoMap = GFX.ao ? pbr.aoMap : null;
+      }
       st.mesh.material.color.set(0xffffff); st.mesh.material.needsUpdate = true;
       st.arch.material.map = w3dTex(w3dPaint(st.ci, 'arch', W3D.tscale));
       st.arch.material.visible = true; st.arch.material.needsUpdate = true;
@@ -15340,6 +15821,13 @@ addEventListener('keydown', e => {
   if (typeof actionFromCode === 'function' && actionFromCode(e.code)) return;
   W3D.on = !W3D.on;
   if (typeof addPopup === 'function' && G) { try { addPopup(W3D.on ? '3D view' : '2D view'); } catch (er) {} }
+});
+// key 4 toggles enhanced PBR, reflections, volumetric light, motion blur & post-FX
+addEventListener('keydown', e => {
+  if (e.code !== 'Digit4' || e.repeat) return;
+  if (typeof actionFromCode === 'function' && actionFromCode(e.code)) return;
+  GFX.on = !GFX.on;
+  if (typeof addPopup === 'function' && G) { try { addPopup(GFX.on ? 'Enhanced FX ON' : 'Enhanced FX OFF'); } catch (er) {} }
 });
 
 /* ---------- open-air levels: pillars holding up floating platforms ----------
@@ -15430,8 +15918,12 @@ function w3dPillars(root) {
     w3dBox(B, x - 16, x + 16, p.top, p.top + 5, z0 - 6, z1 + 52);
   }
   if (!posts.length) return;
-  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, map: w3dPillarTex() });
+  const pTex = w3dPillarTex();
+  const pPbr = w3dPbrMaps(pTex.image, G.stage);
+  const mat = w3dMakeMat(G.stage, { map: pTex, normalMap: pPbr.normalMap, roughnessMap: pPbr.roughnessMap, aoMap: pPbr.aoMap });
   const mesh = new THREE.Mesh(w3dGeom(B), mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
   mesh.renderOrder = 2;
   root.add(mesh);
 }
@@ -15818,11 +16310,194 @@ function w3dShadow(x, footY, rx) {
   const ry = Math.max(rx * .18, rx * Math.min(.7, (fy - eyeY) / W3D.D * 1.6));
   const r = rx * (1 - lift / (T * 4) * .4);
   X.save();
+  // Soft directional cast shadow skewed away from stage key light
+  if (GFX.on && GFX.softShadows && typeof MOOD !== 'undefined') {
+    const md = MOOD[G.stage] || MOOD[0];
+    const skew = (0.5 - md.kx) * 28;
+    const dx = x + skew * (0.4 + k * 0.6);
+    X.save();
+    X.translate(dx, fy + 1);
+    X.scale(1.35, (ry / rx) * 0.72);
+    const dg = X.createRadialGradient(0, 0, 0, 0, 0, r * 1.15);
+    dg.addColorStop(0, 'rgba(' + (md.shade || '12,6,14') + ',' + (.30 * k) + ')');
+    dg.addColorStop(1, 'rgba(' + (md.shade || '12,6,14') + ',0)');
+    X.fillStyle = dg; X.beginPath(); X.arc(0, 0, r * 1.15, 0, 6.283); X.fill();
+    X.restore();
+  }
+  // Grounded contact ambient occlusion shadow
   X.translate(x, fy); X.scale(1, ry / rx);
   const g = X.createRadialGradient(0, 0, 0, 0, 0, r);
-  g.addColorStop(0, 'rgba(10,5,4,' + (.5 * k) + ')'); g.addColorStop(.6, 'rgba(10,5,4,' + (.26 * k) + ')'); g.addColorStop(1, 'rgba(10,5,4,0)');
+  g.addColorStop(0, 'rgba(10,5,4,' + (.52 * k) + ')'); g.addColorStop(.6, 'rgba(10,5,4,' + (.26 * k) + ')'); g.addColorStop(1, 'rgba(10,5,4,0)');
   X.fillStyle = g; X.beginPath(); X.arc(0, 0, r, 0, 6.283); X.fill();
   X.restore();
+}
+
+/* ---------- Planar reflections on wet stone, marble, gold & ice stages ---------- */
+function drawPlanarReflections() {
+  if (!S.fx || !GFX.on || !GFX.reflections || !G) return;
+  const rf = W3D_REFL[G.stage];
+  if (!rf) return;
+  const drawOne = (x, footY, halfW, hRef, col, alphaMul) => {
+    const fy = w3dFloorBelow(x, footY);
+    if (fy < 0 || fy - footY > 36) return;
+    if (x < camx - 60 || x > camx + W + 60) return;
+    const h = hRef * rf.stretch;
+    const a = rf.alpha * (alphaMul || 1) * Math.max(0, 1 - (fy - footY) / 36);
+    X.save();
+    X.beginPath();
+    X.rect(x - halfW - 10, fy, (halfW + 10) * 2, h + 6);
+    X.clip();
+    const bands = (rf.ripple > 0 && !GFX.mobile) ? 5 : 1;
+    const bh = h / bands;
+    for (let b = 0; b < bands; b++) {
+      const f = b / bands;
+      const offX = rf.ripple > 0 ? (NOISE.fbm2(x * .02 + b * .7, gt * 1.1 + b * .4, 2) - .5) * 2 * rf.ripple * (1 + f * 2) : 0;
+      const by = fy + b * bh;
+      const ba = a * (1 - f * .82);
+      const rg = X.createLinearGradient(0, by, 0, by + bh + 2);
+      rg.addColorStop(0, 'rgba(' + col + ',' + ba.toFixed(3) + ')');
+      rg.addColorStop(1, 'rgba(' + col + ',' + (ba * .45).toFixed(3) + ')');
+      X.fillStyle = rg;
+      X.beginPath();
+      X.ellipse(x + offX, by + bh * .5, halfW * (1 - f * .22), bh * .75 + 1.5, 0, 0, 6.283);
+      X.fill();
+    }
+    X.restore();
+  };
+  if (P && P.hp > 0) drawOne(P.x, P.y + P.h, 13, 42, rf.tint, 1.0);
+  if (G.guards) for (const g of G.guards) {
+    if (g.hp <= 0) continue;
+    drawOne(g.x, g.y + g.h, g.boss ? 20 : 12, g.boss ? 52 : 38, g.boss ? '255,190,140' : rf.tint, g.boss ? 1.15 : .85);
+  }
+  if (G.torches) for (const t of G.torches) {
+    if (t.x < camx - 40 || t.x > camx + W + 40) continue;
+    const flick = .75 + Math.sin(gt * 12 + t.x * .1) * .2;
+    drawOne(t.x, t.y + 18, 9, 24, '255,175,85', flick * .75);
+  }
+}
+
+/* ---------- Subsurface scattering glow on foliage, ice & silk banners ---------- */
+function drawSubsurfaceGlow() {
+  if (!S.fx || !GFX.on || !GFX.sss || !G) return;
+  const st = G.stage;
+  const col = st === 9 ? '130,225,255' : (st === 10 ? '145,235,105' : (st === 1 || st === 7 ? '255,160,150' : (st === 0 ? '255,198,118' : null)));
+  if (!col) return;
+  const md = (typeof MOOD !== 'undefined' && MOOD[st]) || MOOD[0];
+  const lx = (md.kx - 0.5) * 14;
+  X.save();
+  X.globalCompositeOperation = 'lighter';
+  if (G.props) for (const p of G.props) {
+    if (p.x < camx - 80 || p.x > camx + W + 80) continue;
+    const isLeaf = p.fn === 'drawPalm' || p.fn === 'drawCypress' || p.fn === 'drawRoseBush' || p.fn === 'drawWillow' || p.fn === 'drawPine' || p.fn === 'drawMonsoonGiant' || p.fn === 'drawBanyan' || p.fn === 'drawAcacia' || p.fn === 'drawBanner' || p.fn === 'drawFlag';
+    if (!isLeaf) continue;
+    const gy = p.y - 38;
+    const r = p.fn === 'drawBanner' || p.fn === 'drawFlag' ? 24 : 38;
+    const gg = X.createRadialGradient(p.x + lx, gy, 2, p.x + lx, gy, r);
+    gg.addColorStop(0, 'rgba(' + col + ',.13)');
+    gg.addColorStop(1, 'rgba(' + col + ',0)');
+    X.fillStyle = gg;
+    X.fillRect(p.x + lx - r, gy - r, r * 2, r * 2);
+  }
+  X.restore();
+}
+
+/* ---------- Biome-aware procedural env particles (64 pooled) ---------- */
+const ENVP = { init: false, stage: -1, list: [] };
+function updateAndDrawEnvParticles(dt) {
+  if (!S.fx || !GFX.on || !GFX.envParticles || !G) return;
+  const st = G.stage;
+  if (!ENVP.init || ENVP.stage !== st) {
+    ENVP.init = true; ENVP.stage = st; ENVP.list = [];
+    const pCount = GFX.mobile ? 28 : 64;
+    for (let i = 0; i < pCount; i++) {
+      ENVP.list.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        z: 0.35 + Math.random() * 0.95,
+        ph: Math.random() * 6.283,
+        sz: 1.2 + Math.random() * 2.8,
+        rot: Math.random() * 6.283
+      });
+    }
+  }
+  const d = Math.min(.05, dt || .016);
+  X.save();
+  for (const p of ENVP.list) {
+    const turb = (NOISE.fbm2(p.x * .005 + gt * .08, p.y * .005 + p.ph, 2) - .5) * 2;
+    let vx = 10, vy = 8, col = '255,230,180', alpha = .42, kind = 'mote';
+    if (st === 1 || st === 7) { vx = 24 + turb * 18; vy = 22 + p.z * 16; col = '255,148,176'; alpha = .65; kind = 'petal'; }
+    else if (st === 2) { vx = turb * 10; vy = -6 + turb * 8; col = '220,238,255'; alpha = .55; kind = 'glint'; }
+    else if (st === 3) { vx = turb * 12; vy = -12 + p.z * 6; col = '175,245,228'; alpha = .32; kind = 'mote'; }
+    else if (st === 4 || st === 11) { vx = 18 + turb * 28; vy = -38 - p.z * 30; col = Math.sin(p.ph) > 0 ? '255,140,45' : '255,208,90'; alpha = .75; kind = 'ember'; }
+    else if (st === 5) { vx = 6 + turb * 10; vy = -5 + turb * 8; col = '195,212,255'; alpha = .45; kind = 'mote'; }
+    else if (st === 6) { vx = turb * 14; vy = -8 + turb * 6; col = '255,218,110'; alpha = .58; kind = 'glint'; }
+    else if (st === 8) { vx = 95 + p.z * 85; vy = 10 + turb * 16; col = '236,196,130'; alpha = .40; kind = 'streak'; }
+    else if (st === 9) { vx = -22 + turb * 34; vy = 28 + p.z * 36; col = '232,246,255'; alpha = .72; kind = 'snow'; }
+    else if (st === 10) { vx = turb * 22; vy = Math.sin(gt * 1.4 + p.ph) * 14; col = '185,255,130'; alpha = .45 + .45 * Math.sin(gt * 3.1 + p.ph); kind = 'firefly'; }
+    else { vx = 12 + turb * 14; vy = -6 + turb * 10; col = '255,224,160'; alpha = .38; kind = 'mote'; }
+    p.x = (p.x + vx * p.z * d + W + 40) % (W + 40) - 20;
+    p.y = (p.y + vy * p.z * d + H + 40) % (H + 40) - 20;
+    p.rot += d * (1.2 + p.z);
+    if (kind === 'ember' || kind === 'glint' || kind === 'firefly') X.globalCompositeOperation = 'lighter';
+    else X.globalCompositeOperation = 'source-over';
+    X.fillStyle = 'rgba(' + col + ',' + Math.max(0, Math.min(1, alpha)).toFixed(3) + ')';
+    if (kind === 'petal') {
+      X.save(); X.translate(p.x, p.y); X.rotate(p.rot);
+      X.beginPath(); X.ellipse(0, 0, p.sz * 1.4, p.sz * 0.7, 0, 0, 6.283); X.fill();
+      X.restore();
+    } else if (kind === 'streak') {
+      X.fillRect(p.x, p.y, p.sz * 6, 1.2);
+    } else if (kind === 'glint') {
+      const s = p.sz * (.5 + .5 * Math.sin(gt * 4.5 + p.ph));
+      X.fillRect(p.x - s, p.y, s * 2, 1); X.fillRect(p.x, p.y - s, 1, s * 2);
+    } else if (kind === 'snow' || kind === 'firefly') {
+      X.beginPath(); X.arc(p.x, p.y, p.sz * .65 * p.z + .6, 0, 6.283); X.fill();
+    } else {
+      X.fillRect(p.x, p.y, p.sz * .8 + .6, p.sz * .8 + .6);
+    }
+  }
+  X.restore();
+}
+
+/* ---------- Velocity-triggered directional motion blur / afterimage trails ---------- */
+const MBLUR = { pTrail: [], bTrail: [], lastCamX: 0, camVel: 0 };
+function recordMotionTrails() {
+  if (!G) return;
+  MBLUR.camVel = camx - MBLUR.lastCamX;
+  MBLUR.lastCamX = camx;
+  if (P && P.hp > 0) {
+    MBLUR.pTrail.push({ x: P.x, y: P.y, h: P.h, vx: P.vx || 0, vy: P.vy || 0, t: gt });
+    if (MBLUR.pTrail.length > 5) MBLUR.pTrail.shift();
+  }
+  for (const g of (G.guards || [])) {
+    if (g.boss && g.hp > 0) {
+      MBLUR.bTrail.push({ x: g.x, y: g.y, h: g.h, vx: g.vx || 0, vy: g.vy || 0, t: gt });
+      if (MBLUR.bTrail.length > 4) MBLUR.bTrail.shift();
+    }
+  }
+}
+function drawMotionBlur() {
+  if (!S.fx || !GFX.on || !GFX.motionBlur || !G) return;
+  const drawTrail = (arr, col, rx) => {
+    if (arr.length < 2) return;
+    const last = arr[arr.length - 1];
+    const spd = Math.hypot(last.vx || 0, last.vy || 0);
+    if (spd < 190) return;
+    X.save();
+    for (let i = 0; i < arr.length - 1; i++) {
+      const f = (i + 1) / arr.length;
+      const o = arr[i];
+      if (gt - o.t > 0.14) continue;
+      const a = 0.22 * f * Math.min(1, (spd - 170) / 260);
+      X.fillStyle = 'rgba(' + col + ',' + a.toFixed(3) + ')';
+      X.beginPath();
+      X.ellipse(o.x, o.y + o.h * 0.5, rx * (0.7 + f * 0.35), o.h * 0.46, 0, 0, 6.283);
+      X.fill();
+    }
+    X.restore();
+  };
+  drawTrail(MBLUR.pTrail, '255,220,165', 14);
+  drawTrail(MBLUR.bTrail, '255,115,85', 22);
 }
 function w3dShadows() {
   if (!G) return;
