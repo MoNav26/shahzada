@@ -8,7 +8,7 @@
 <!-- /MOS-SEC -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Shahzada v67 3D — PBR, Atmospheric &amp; Cross-Platform</title>
+<title>Shahzada v68 3D — Playability &amp; Combat Overhaul</title>
 <style>
 /* ============================================================
    SHAHZADA — CLEAN BUILD
@@ -83,7 +83,7 @@ body.editing #editbar{display:flex}
 .ach-desc{font-size:12px;color:#3a4a66;opacity:0.85}
 .ach-pts{font-size:11px;color:#8a7424;letter-spacing:1px;padding:4px 8px;background:rgba(212,175,55,.15);border:1px solid rgba(212,175,55,.4);border-radius:10px;flex-shrink:0}
 /* Achievement toast popup */
-.ach-toast{position:fixed;left:50%;top:80px;transform:translateX(-50%) translateY(-20px);padding:14px 26px;background:linear-gradient(135deg,rgba(248,250,253,.97),rgba(228,234,245,.94));border:1px solid #d4af37;border-radius:10px;color:#1a2540;font-family:Georgia,serif;letter-spacing:2px;z-index:50;opacity:0;transition:all .5s cubic-bezier(.4,1.4,.5,1);box-shadow:0 0 40px rgba(212,175,55,.5),0 4px 24px rgba(0,0,0,.4);pointer-events:none;min-width:340px;text-align:center}
+.ach-toast{position:fixed;left:50%;top:132px;transform:translateX(-50%) translateY(-20px);padding:14px 26px;background:linear-gradient(135deg,rgba(248,250,253,.97),rgba(228,234,245,.94));border:1px solid #d4af37;border-radius:10px;color:#1a2540;font-family:Georgia,serif;letter-spacing:2px;z-index:50;opacity:0;transition:all .5s cubic-bezier(.4,1.4,.5,1);box-shadow:0 0 40px rgba(212,175,55,.5),0 4px 24px rgba(0,0,0,.4);pointer-events:none;min-width:340px;text-align:center}
 .ach-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .ach-toast .at-sub{display:block;font-size:11px;color:#8a7424;letter-spacing:3px;margin-bottom:4px;text-transform:uppercase}
 .ach-toast .at-main{display:block;font-size:18px;font-weight:bold;color:#1a2540;text-shadow:0 0 12px rgba(212,175,55,.45)}
@@ -188,7 +188,6 @@ body.editing #stickzone{display:none}
   #ov-menu .panel{ padding:14px 20px; max-width:min(94vw, 760px); }
   #ov-menu .panel h1{ font-size:clamp(26px, 5.5vh, 42px); }
   #ov-menu .btnwrap{ grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
-}
 }
 
 @media (max-width:470px) and (min-height:560px){
@@ -572,6 +571,16 @@ body.editing #stickzone{display:none}
   #ov-menu .panel{ padding:8px 14px; gap:4px; }
   #ov-select .lvl-btn{ padding:5px 6px; }
   .panel h2{ margin:0 0 2px; }
+  #boss-hud{ left:36%; top:max(6px, env(safe-area-inset-top, 6px)); }
+  #boss-hud .b-name{ font-size:13px; letter-spacing:2px; margin-bottom:4px; }
+  #boss-hud .b-bar{ width:min(280px, 42vw); height:16px; }
+  #boss-hud .b-meta{ margin-top:2px; font-size:10px; }
+  #boss-hud .b-phase{ margin-top:3px; font-size:9px; padding:2px 8px; }
+  .ach-toast{ top:92px; min-width:260px; padding:10px 16px; }
+}
+@media (max-width:900px) and (min-height:461px){
+  #boss-hud{ left:36%; }
+  #boss-hud .b-bar{ width:min(340px, 48vw); height:20px; }
 }
 
 /* ===== v59 — Royal Rides ===== */
@@ -677,6 +686,7 @@ body.editing #stickzone{display:none}
 #ov-splash .sp-skip{ color:rgba(255,226,180,.88) !important; opacity:1 !important; text-shadow:0 1px 4px rgba(0,0,0,.9); }
 #ov-splash .sp-sub, #ov-splash .sp-tag{ text-shadow:0 2px 6px rgba(20,6,10,.95), 0 0 14px rgba(20,6,10,.8); }
 </style>
+
 <!-- MOS-OG -->
 <meta name="description" content="Mughal cinematic action-platformer across 12 stages and horseback Royal Rides, with toggleable 2D/3D mode, sword combat, and procedural soundtrack.">
 <link rel="canonical" href="https://monav26.github.io/shahzada/">
@@ -779,12 +789,12 @@ body.editing #stickzone{display:none}
 <button class="btn" data-a="appear">Appearance</button><button class="btn" data-a="settings">Settings</button>
 <button class="btn" data-a="ach">Achievements</button><button class="btn" data-a="stat">Court Records</button>
 <button class="btn" data-a="howto">How to Play</button></div>
-<div class="small" style="margin-top:12px">← → move · ↑ jump/double-jump · ↓ crouch · V dash · X strike (hold heavy) · C block (tap parry) · F dagger · Esc pause/back</div>
+<div class="small" style="margin-top:12px">← → move · ↑ jump/double-jump · ↓ crouch · V dash · X strike (hold heavy) · C block (tap parry) · F dagger · 3 3D view · 4 FX · Esc pause/back</div>
 </div></div>
 <div class="ov" id="ov-select"><div class="panel"><h2>The Conquest — Choose a Level</h2><p class="tx c small">Honor: <b id="sel-honor">0</b> · Progress: <b id="sel-prog">0</b>/72</p><div id="lvl-grid"></div><div class="btnwrap"><button class="btn" data-a="menu">Back</button></div></div></div>
 <div class="ov" id="ov-upgrade"><div class="panel"><h2>The Upgrade Hall</h2><p class="tx c">Your Honor: <b id="honor-display">0</b></p><div id="upg-list"></div><div class="btnwrap"><button class="btn" data-a="menu">Back</button><button class="btn" id="b-relics" data-a="relics">Relics</button></div></div></div>
 <div class="ov" id="ov-ach"><div class="panel"><h2>Achievements</h2><p class="tx c small"><span id="ach-summary"></span></p><div id="ach-list"></div><div class="btnwrap"><button class="btn pri" data-a="menu">Back</button></div></div></div>
-<div class="ov" id="ov-stat"><div class="panel"><h2>The Records of the Court</h2><p class="tx c small">Your journey, in numbers.</p><div id="stat-list"></div><div class="btnwrap"><button class="btn pri" data-a="menu">Back</button></div></div></div>
+<div class="ov" id="ov-stat"><div class="panel"><h2 id="stat-h">The Records of the Court</h2><p class="tx c small" id="stat-sub">Your journey, in numbers.</p><div id="stat-list"></div><div class="btnwrap"><button class="btn pri" data-a="menu">Back</button></div></div></div>
 <div class="ov" id="ov-story"><div class="panel"><h2 id="st-t"></h2><p class="tx" id="st-b"></p><div class="btnwrap"><button class="btn pri" data-a="go">Take up the blade</button></div></div></div>
 <div class="ov" id="ov-won"><div class="panel"><h2 id="wn-t"></h2><p class="tx c" id="wn-b"></p><div class="btnwrap"><button class="btn pri" id="btn-next" data-a="next">Next level</button><button class="btn" data-a="menu">Return to court</button></div></div></div>
 <div class="ov" id="ov-dead"><div class="panel"><h2>Fallen</h2><p class="tx c" id="dd-t"></p><div class="btnwrap"><button class="btn pri" data-a="retry">Rise again</button><button class="btn" data-a="menu">Return to court</button></div></div></div>
@@ -834,7 +844,7 @@ body.editing #stickzone{display:none}
 <button class="btn pri" data-a="menu">Back</button></div></div></div>
 <div class="ov" id="ov-how"><div class="panel"><h2>The Art of the Blade</h2><p class="tx">
 <b>← →</b> run · <b>↑</b> jump (again in air = double-jump) · <b>V</b> dash · <b>↓</b> crouch/drop<br>
-<b>X</b> strike (hold for heavy) · <b>C</b> block (tap to parry) · <b>F</b> throw dagger<br><br><b>On a phone:</b> touch anywhere on the left half — a stick appears under your thumb for <b>run, jump, crouch and drop</b>. The four buttons on the right are strike, block, dash and dagger. Sizing and button placement live under <i>Settings → Arrange Controls</i>.<br><br>
+<b>X</b> strike (hold for heavy) · <b>C</b> block (tap to parry) · <b>F</b> throw dagger · <b>3</b> toggle 3D/2D view · <b>4</b> toggle Enhanced FX<br><br><b>On a phone:</b> touch anywhere on the left half — a stick appears under your thumb for <b>run, jump, crouch and drop</b>. The four buttons on the right are strike, block, dash and dagger. Sizing and button placement live under <i>Settings → Arrange Controls</i>.<br><br>
 <b>On a gamepad:</b> left stick or D-pad — move. A — jump. X — attack (hold for heavy). B — dash. Y — dagger. LB/RB — block. LT/RT — heavy attack. Start — pause. Select — back.<br><br>
 <b>Foes:</b> Swordsmen duel. Archers fire arrows (block or cut them). Spearmen lunge (punish their wind-up). Bosses fight in 3 phases.<br>
 Chain hits for a <b>COMBO</b> (bonus Honor). Light <b>sacred flames</b> to set checkpoints.<br><br>
@@ -1072,6 +1082,7 @@ function relicBonus() {
 // multiplicative bonus on top of the standard rank benefits.
 function applyUpgrades() {
   // Standard rank benefits (1..5) — same math as before
+  const rj = (S && S.upg && S.upg.rajdana) || {};
   effRun   = 3.4   * (1 + (S.upg.spd || 0) * 0.02);
   effJump  = 11.5  * (1 + (S.upg.jmp || 0) * 0.03);
   effRange = 54    + (S.upg.atk || 0) * 5;
@@ -1079,23 +1090,22 @@ function applyUpgrades() {
   defMult  = Math.max(0.3, 1 - (S.upg.def || 0) * 0.10);
   effDaggerMax   = 2 + (S.upg.pou || 0);
   effDaggerSpeed = 7.6 * (1 + (S.upg.thr || 0) * 0.05);
+  effDaggerDmg   = daggerDmg;
   effDashCd      = Math.max(0.35, 1 - (S.upg.shd || 0) * 0.06);
   comboWindow    = 2.5 + (S.upg.cmb || 0) * 0.3;
+  // Reset HP cleanly before adding rank + Rajdana bonuses so repeated calls never stack
+  const basePhp  = (typeof DIFF !== 'undefined' && DIFF[S.diff]) ? DIFF[S.diff].php : 25;
+  effMaxHp       = basePhp + 2 * (S.upg.vit || 0);
   // New tracks
-  effParryWindow  = 0.10 + (S.upg.crk || 0) * 0.04;  // 40ms per rank
+  effParryWindow  = 0.18 + (S.upg.crk || 0) * 0.04;  // base 0.18s + 40ms per rank
   effParryDmg     = 4    + (S.upg.crk || 0);          // +1 dmg per rank
   effMagnetRange  = 1    + (S.upg.mag || 0);          // tile-radius
   effHonorMult    = 1    + (S.upg.trk || 0) * 0.10;   // +10% honor/rank
   effHangTime     =      (S.upg.wlk || 0) * 0.15;    // +0.15s/rank hang
-  effBlockDR      = 1    - (S.upg.fcs || 0) * 0.05;  // +5% block DR/rank
+  effBlockDR      = Math.max(0.25, 1 - (S.upg.fcs || 0) * 0.05);  // +5% block DR/rank
   revivesLeft     =      (S.upg.rev || 0);            // +1/rank
 
   // Rajdana (lvl 6) bonuses — multiplicative on top of the standard rank.
-  // Multiplier/effect bonuses are applied here. Status-effect bonuses
-  // (iframes, extra dash charge, +max combo, parry stun, auto-collect,
-  // triple-jump reset, slow-mo) are wired into the player / pickup loops
-  // and look at S.upg.rajdana directly when they need to.
-  const rj = S.upg.rajdana || {};
   if (rj.vit) { effMaxHp += 30; }
   if (rj.spd) { effRun *= 1.15; }
   if (rj.atk) { effRange += 25; }
@@ -1114,10 +1124,11 @@ function applyUpgrades() {
   comboWindow  += b.combo;
   defMult       = Math.max(0.20, defMult - b.def);
 }
-// Apply upgrades on initial load so the player starts with the
-// values their save file calls for.
-applyUpgrades();
-
+function getMaxHp() {
+  const vit = (S && S.upg && S.upg.vit) || 0;
+  const rjVit = (S && S.upg && S.upg.rajdana && S.upg.rajdana.vit) ? 30 : 0;
+  return mode === 'practice' ? 12 + 2 * vit + rjVit : effMaxHp;
+}
 /* ============================================================
    5. DIFFICULTY / STAGES / STORIES / BOSSES / RELICS
    ============================================================ */
@@ -1127,6 +1138,9 @@ const DIFF   = [
   { php:25, ghp:15, bhp:75,  gd:5  },
   { php:20, ghp:20, bhp:90,  gd:10 },
 ];
+// Apply upgrades on initial load so the player starts with the
+// values their save file calls for (after DIFF is initialized).
+applyUpgrades();
 const THEMES = [
   {a:'#241a3e',b:'#e08a4a',far:'#402540',mid:'#5c3826',tile:'#b98150',td:'#8f5f36',sun:'#ffd9a0',night:0, bg:'river',    ground:'stone_wet'},
   {a:'#3a2a4e',b:'#e8806a',far:'#4a3a5e',mid:'#7a4e3f',tile:'#e6c896',td:'#b89c6c',sun:'#ffd29a',night:0, bg:'shalimar', ground:'brick_garden'},
@@ -4103,34 +4117,40 @@ const TB = {};
 // was hidden under the attack button.)
 const TDEF = {
   l:[.07,.84], r:[.20,.84], u:[.92,.68],
-  a:[.82,.70],   // attack — centre-right
-  t:[.82,.50],   // dagger  — above attack
-  b:[.92,.88],   // block   — bottom-right corner
-  v:[.66,.88],   // dash    — bottom, left of block
+  a:[.88,.72],   // attack — right-middle
+  t:[.88,.44],   // dagger — well above attack
+  b:[.77,.86],   // block  — bottom, left of attack
+  v:[.66,.86],   // dash   — bottom, further left
 };
 let dragK = null, dragOX = 0, dragOY = 0;
 
-function tEnabled() { return S.touch === 'on' || (S.touch === 'auto' && canTouch); }
-// canTouch: detect any touch-capable device so touch controls show up.
-// (pointer: coarse) catches phones/tablets, ontouchstart catches older
-// WebKit, maxTouchPoints > 0 catches laptops with touchscreens.
+function tEnabled() { return S.touch === 'on' || (S.touch === 'auto' && canTouch()); }
+// canTouch: avoid showing touch overlays on desktop touchscreen laptops using a mouse.
+// Only report touch in 'auto' mode when the primary pointer is coarse (phones/tablets)
+// or after a real touch input occurs.
+let REAL_TOUCH = false;
+function _markRealTouch() {
+  if (REAL_TOUCH) return;
+  REAL_TOUCH = true;
+  if (typeof syncTouch === 'function') syncTouch();
+}
+addEventListener('touchstart', _markRealTouch, { passive: true, capture: true });
+addEventListener('pointerdown', e => { if (e && e.pointerType === 'touch') _markRealTouch(); }, { passive: true, capture: true });
 function canTouch() {
-  if (matchMedia && matchMedia('(pointer: coarse)').matches) return true;
-  if ('ontouchstart' in window) return true;
-  if (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) return true;
-  return false;
+  if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) return true;
+  return REAL_TOUCH;
 }
 
 function applyTLayout() {
-  const sc = S.tsize || 1, size = Math.round(84 * sc);
+  const sc = S.tsize || 1, base = Math.min(innerWidth, innerHeight) <= 460 ? 64 : 84, size = Math.round(base * sc), pad = 8;
   for (const k in TB) {
     const el = TB[k];
     if (!el) continue;
     const lay = (S.tlay && S.tlay[k]) || TDEF[k];
     el.style.width = el.style.height = size + 'px';
-    el.style.fontSize = Math.round(30 * sc) + 'px';
-    el.style.left = clamp(lay[0] * innerWidth  - size / 2, 0, innerWidth  - size) + 'px';
-    el.style.top  = clamp(lay[1] * innerHeight - size / 2, 0, innerHeight - size) + 'px';
+    el.style.fontSize = Math.round(base * 0.36 * sc) + 'px';
+    el.style.left = clamp(lay[0] * innerWidth  - size / 2, pad, Math.max(pad, innerWidth  - size - pad)) + 'px';
+    el.style.top  = clamp(lay[1] * innerHeight - size / 2, pad, Math.max(pad, innerHeight - size - pad)) + 'px';
   }
 }
 
@@ -4221,12 +4241,16 @@ addEventListener('keydown', e => {
   // (defaults to Escape). This single check serves both the default
   // binding and any user rebind.
   if (S.keys.P === e.code && STATE === 'play') { togglePause(); return; }
-  // Escape is also a generic "back out" key when it's not the pause key —
-  // closes the control editor or returns to the menu from any non-play
-  // overlay.
-  if (e.code === 'Escape' && S.keys.P !== 'Escape') {
+  // Escape is also a generic "back out" key — closes the control editor or
+  // returns to the menu from any sub-overlay (Settings/Select/Upgrade/etc.).
+  if (e.code === 'Escape') {
     if (editing) { endEdit(); return; }
-    if (STATE !== 'play') { toMenu(); return; }
+    const rel = document.getElementById('ov-relics');
+    if (rel && rel.classList.contains('show')) { rel.remove(); return; }
+    const rm = document.getElementById('ov-rides');
+    if (rm && rm.classList.contains('show')) { rm.remove(); show('menu'); return; }
+    if (STATE !== 'play' && STATE !== 'menu' && STATE !== 'cinematic') { toMenu(); return; }
+    if (STATE === 'menu' && OV.menu && !OV.menu.classList.contains('show')) { toMenu(); return; }
   }
   if (e.code === 'Enter' || (e.code === 'Space' && STATE === 'menu')) {
     const ov = document.querySelector('.ov.show');
@@ -4353,6 +4377,7 @@ for (const k in TB) {
   });
   const lift = e => {
     if (e.pointerId !== stickPid) return;
+    try { zone.releasePointerCapture(e.pointerId); } catch(_){}
     stickPid = null;
     const base = document.getElementById('stickbase');
     if (base) base.classList.remove('live');
@@ -4373,7 +4398,7 @@ function pollGamepad() {
   let pad = null;
   for (let i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
   if (!pad) return;
-  const b = i => pad.buttons[i] && pad.buttons[i].pressed;
+  const b = i => !!(pad.buttons[i] && (pad.buttons[i].pressed || pad.buttons[i].value > 0.3));
   const ax = pad.axes[0] || 0, ay = pad.axes[1] || 0;
   const mag = Math.sqrt(ax*ax + ay*ay), dz = 0.30;
   let nL = 0, nR = 0, nU = 0, nD = 0;
@@ -4385,24 +4410,41 @@ function pollGamepad() {
   if (b(15)) nR = 1;
   if (b(12)) nU = 1;
   if (b(13)) nD = 1;
-  // gamepad edges first
+  // gamepad edges first — track ownership so idle gamepad never clobbers keyboard
   const edge = idx => {
     const was = padPrev[idx] || 0, is = b(idx) ? 1 : 0;
     padPrev[idx] = is;
     return is && !was;
   };
+  const syncBtn = (idx, keyName) => {
+    const was = padPrev[idx] || 0, is = b(idx) ? 1 : 0;
+    padPrev[idx] = is;
+    if (is && !was) { jp[keyName] = 1; keys[keyName] = 1; }
+    else if (is) { keys[keyName] = 1; }
+    else if (was) { keys[keyName] = 0; }
+  };
   // A=0 jump, X=2 attack, B=1 dash, Y=3 dagger
-  if (edge(0)) { jp.u = 1; }
-  if (b(0)) keys.u = 1; else if (padPrev[0] === 0) keys.u = 0;
-  if (edge(2)) { jp.a = 1; }
-  if (b(2)) keys.a = 1; else if (padPrev[2] === 0) keys.a = 0;
-  if (edge(1)) { jp.v = 1; }
-  if (b(1)) keys.v = 1; else if (padPrev[1] === 0) keys.v = 0;
-  if (edge(3)) { jp.t = 1; }
-  if (b(3)) keys.t = 1; else if (padPrev[3] === 0) keys.t = 0;
-  if (b(4) || b(5)) keys.b = 1;
-  else if (padPrev[4] === 0 && padPrev[5] === 0) keys.b = 0;
-  // dpad edges overwrite axis (only if pressed)
+  syncBtn(0, 'u');
+  syncBtn(2, 'a');
+  syncBtn(1, 'v');
+  syncBtn(3, 't');
+  // LB=4 / RB=5 block
+  const blkWas = !!(padPrev[4] || padPrev[5]);
+  const blkIs  = b(4) || b(5);
+  padPrev[4] = b(4) ? 1 : 0;
+  padPrev[5] = b(5) ? 1 : 0;
+  if (blkIs && !blkWas) { jp.b = 1; keys.b = 1; }
+  else if (blkIs) { keys.b = 1; }
+  else if (blkWas) { keys.b = 0; }
+  // LT=6 / RT=7 heavy attack
+  const hvyWas = !!(padPrev[6] || padPrev[7]);
+  const hvyIs  = b(6) || b(7);
+  padPrev[6] = b(6) ? 1 : 0;
+  padPrev[7] = b(7) ? 1 : 0;
+  if (hvyIs && !hvyWas && STATE === 'play' && !paused && P && P.cool <= 0 && P.swing <= 0 && !P.block && P.dashT <= 0 && P.state !== 'rope' && P.state !== 'hang' && P.state !== 'climb') {
+    startHeavyAttack();
+  }
+  // dpad edges overwrite axis (only on transition)
   if (nL) { if (!padPrev[20]) jp.l = 1; keys.l = 1; padPrev[20] = 1; } else if (padPrev[20]) { keys.l = 0; padPrev[20] = 0; }
   if (nR) { if (!padPrev[21]) jp.r = 1; keys.r = 1; padPrev[21] = 1; } else if (padPrev[21]) { keys.r = 0; padPrev[21] = 0; }
   if (nU) { if (!padPrev[22]) jp.u = 1; keys.u = 1; padPrev[22] = 1; } else if (padPrev[22]) { keys.u = 0; padPrev[22] = 0; }
@@ -4441,7 +4483,7 @@ function audio() {
       AC = new (window.AudioContext || window.webkitAudioContext)();
     } catch (e) { return null; }
     master = AC.createGain();
-    master.gain.value = 0.6 * (S.volMaster || 1);
+    master.gain.value = 0.6 * (S.volMaster ?? 1);
     // v30 — master bus: insert a DynamicsCompressor between master and the
     // final destination so transient peaks from heavy SFX (parry, roar,
     // heavyhit, sub-bass thumps) get evened out. Without this the synth cues
@@ -4495,7 +4537,7 @@ function tone(f, f2, dur, type, v, dl, useReverb) {
   o.type = type;
   o.frequency.setValueAtTime(f, t);
   if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
-  const vol = v * (S.volSfx || 1);
+  const vol = v * (S.volSfx ?? 1);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g);
@@ -4522,7 +4564,7 @@ function nz(dur, v, f, dl, useReverb) {
   const s = a.createBufferSource(); s.buffer = b;
   const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f || 2000; bp.Q.value = 0.8;
   const g = a.createGain();
-  const vol = v * (S.volSfx || 1);
+  const vol = v * (S.volSfx ?? 1);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(bp); bp.connect(g);
@@ -4545,7 +4587,7 @@ function subbass() {
   o.type = 'sine';
   o.frequency.setValueAtTime(120, t);
   o.frequency.exponentialRampToValueAtTime(30, t + 0.4);
-  g.gain.setValueAtTime(0.4 * (S.volSfx || 1), t);
+  g.gain.setValueAtTime(0.4 * (S.volSfx ?? 1), t);
   g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
   o.connect(g);
   let out = g;
@@ -4635,7 +4677,7 @@ function sfx(n) {
       const lp = a.createBiquadFilter(); lp.type = 'lowpass';
       lp.frequency.setValueAtTime(1500, t);
       lp.frequency.exponentialRampToValueAtTime(400, t + .1);
-      g.gain.setValueAtTime(0.055 * (S.volSfx || 1), t);
+      g.gain.setValueAtTime(0.055 * (S.volSfx ?? 1), t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + .12);
       o.connect(lp); lp.connect(g); g.connect(master);
       o.start(t); o.stop(t + .13);
@@ -4648,7 +4690,7 @@ function sfx(n) {
       o.type = 'sine';
       o.frequency.setValueAtTime(70, t);
       o.frequency.exponentialRampToValueAtTime(30, t + .2);
-      g.gain.setValueAtTime(0.18 * (S.volSfx || 1), t);
+      g.gain.setValueAtTime(0.18 * (S.volSfx ?? 1), t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + .25);
       o.connect(g); g.connect(master);
       o.start(t); o.stop(t + .3);
@@ -5592,8 +5634,7 @@ function startAmbience(stage) {
   } else {
     noise('lowpass', 500, 0.7, 0.16);
   }
-  const volS = (S.volSfx || 1);
-  g.gain.linearRampToValueAtTime(0.14 * (S.volAmb || 1) * volS, a.currentTime + 1.4);
+  g.gain.linearRampToValueAtTime(0.14 * (S.volAmb ?? 1), a.currentTime + 1.4);
 }
 
 /* ============================================================
@@ -6269,7 +6310,7 @@ function genStoreyLevel(gIdx, attempt, safe) {
   const reach = [...pf.reach].map(k => k.split(',').map(Number));
   const onPath = new Set((pf.path || []).map(p => p[0] + ',' + p[1]));
   const taken = new Set();
-  const free = (c, r) => g[r - 1][c] === '.' && g[r - 2][c] === '.' && !taken.has(c + ',' + r);
+  const free = (c, r) => g[r][c] === '#' && g[r - 1][c] === '.' && g[r - 2][c] === '.' && !taken.has(c + ',' + r);
   const put = (c, r, ch) => { g[r - 1][c] = ch; taken.add(c + ',' + r); for (const d of [-1, 1]) taken.add((c + d) + ',' + r); };
   const farFromStart = c => Math.abs(c - start[0]) >= 12;
   // checkpoints: just past every other doorway, on the doorway storey
@@ -6377,7 +6418,7 @@ function buildLevel(map, gIdx) {
   }
   return {
     g, cols, rows,
-    gates: [], picks: [], guards: [], checks: [], arrows: [], daggers: [],
+    gates: [], picks: [], guards: [], checks: [], arrows: [], daggers: [], projectiles: [],
     motes: [], clouds: [], torches: [],
     exit: null, spawn: null, spawnPts: null, platePos: null, plateOpen: false, gateOpen: false, gateT: 0,
     crum: {}, needKey: false, needBoss: false, hints: {},
@@ -6502,6 +6543,16 @@ function doParryMe(g) {
   if (g && g.hp > 0) {
     g.state = 'hurt'; g.t = g.boss ? .35 : .65;
     g.vx = (g.x < P.x ? -3.2 : 3.2); g.vy = -2.2; g.flash = .25;
+    if (effParryDmg > 0) {
+      g.hp -= effParryDmg;
+      if (g.hp <= 0) {
+        g.hp = 0; g.state = 'dead'; g.t = 0; g.dk = 0;
+        awardKill(g);
+        sfx('death');
+        spawnP(g.x, g.y + 20, 22, '#ff6a20', 2, -.2, true, 'ember');
+        if (mode === 'endless') { eKills++; eScore += 500; eDropT = 1.5; }
+      }
+    }
   }
   S.honor = (S.honor || 0) + 5;
 }
@@ -6583,7 +6634,7 @@ function throwDagger() {
   G.daggers.push({ x: P.x + P.dir * 10, y: P.y + 16, vx: P.dir * spd, vy: 0, life: 1.15 });
   sfx('daggerthrow');
   spawnP(P.x + P.dir * 12, P.y + 16, 4, '#f0d080', 1.5, .03, true);
-  if (S && S.tut) tutHint('dagger', 'Daggers break guard and strike from range — they refill at the upgrade hall.', 5);
+  if (S && S.tut) tutHint('dagger', 'Daggers break guard and strike from range — refill with pickups or at the next stage.', 5);
 }
 function updProjectiles() {
   if (!G || !G.projectiles) return;
@@ -6598,16 +6649,41 @@ function updProjectiles() {
       spawnP(p.x, p.y, 4, p.col || '#ffd060', 1.5, 0.05, true);
       G.projectiles.splice(i, 1); continue;
     }
+    // Reflected projectile hits guards / bosses
+    if (p.reflected) {
+      let hitG = false;
+      for (const g of G.guards) {
+        if (g.hp <= 0 || g.state === 'dead') continue;
+        if (Math.abs(p.x - g.x) < 18 && p.y > g.y - 6 && p.y < g.y + g.h + 4) {
+          const rdmg = Math.max(4, p.dmg || 4);
+          g.hp -= rdmg; g.flash = .25;
+          sfx('heavyhit');
+          spawnP(p.x, p.y, 10, '#ffffff', 2.6, .1, true);
+          if (g.hp <= 0) {
+            g.hp = 0; g.state = 'dead'; g.t = 0; g.dk = 0;
+            awardKill(g); sfx('death');
+            spawnP(g.x, g.y + 20, 22, '#ff6a20', 2, -.2, true, 'ember');
+            if (mode === 'endless') { eKills++; eScore += 500; eDropT = 1.5; }
+          } else {
+            g.state = 'hurt'; g.t = g.boss ? .3 : .5; g.vx = Math.sign(p.vx || 1) * 2.5;
+          }
+          hitG = true; break;
+        }
+      }
+      if (hitG) { G.projectiles.splice(i, 1); continue; }
+      continue;
+    }
     // Player hit
     if (P && STATE === 'play' && P.invuln <= 0 && Math.abs(p.x - P.x) < 18 && Math.abs(p.y - (P.y + P.h / 2)) < (P.h / 2 + 6)) {
       const pdir = -Math.sign(p.vx);
       if (P.parryT > 0 && P.dir === pdir) {
-        if (typeof doParryMe === 'function') doParryMe(p);
-        spawnP(p.x, p.y, 4, p.col || '#ffd060', 1.5, 0.1, true);
-        G.projectiles.splice(i, 1); continue;
+        doParryArrow();
+        p.vx = -p.vx * 1.4; p.vy = -p.vy * 0.5; p.reflected = true; p.life = Math.max(p.life, 1.2); p.col = '#ffffff';
+        continue;
       }
       if (P.block && P.dir === pdir) {
         sfx('clash');
+        P.vx += Math.sign(p.vx || 1) * 1.5 * effBlockDR;
         spawnP(p.x, p.y, 4, p.col || '#ffd060', 1.5, 0.1, true);
         G.projectiles.splice(i, 1); continue;
       }
@@ -6639,16 +6715,29 @@ function updDaggers() {
       const body = (a.isFlier || a.type === 'spit') ? a.y - 8 : a.y - 6;
       if (Math.abs(d.x - a.x) < 12 && Math.abs(d.y - body) < 14) { hitA = a; break; }
     }
-    if (hitA) { damageAnimal(hitA, daggerDmg, Math.sign(d.vx || 1)); G.daggers.splice(i, 1); continue; }
+    if (hitA) { damageAnimal(hitA, effDaggerDmg, Math.sign(d.vx || 1)); G.daggers.splice(i, 1); continue; }
     for (const g of G.guards) {
       if (g.hp <= 0) continue;
       if (Math.abs(d.x - g.x) < 14 && d.y > g.y - 6 && d.y < g.y + g.h + 2) {
         if (g.state === 'block') {
-          sfx('daggerblock');
-          spawnP(d.x, d.y, 8, '#ffe08a', 2.4, .1, true);
-          hitStop = .03;
+          // Daggers break guard!
+          const bdmg = Math.max(1, Math.floor(effDaggerDmg * 0.5));
+          g.hp -= bdmg; g.flash = .25;
+          sfx('guardbreak');
+          spawnP(d.x, d.y, 14, '#ffe08a', 3.2, .12, true);
+          hitStop = .05;
+          if (P) { P.combo++; P.comboT = comboWindow; if (P.combo > P.comboMax) P.comboMax = P.combo; }
+          if (g.hp <= 0) {
+            g.hp = 0; g.state = 'dead'; g.t = 0; g.dk = 0;
+            awardKill(g);
+            sfx('death');
+            spawnP(g.x, g.y + 20, 22, '#ff6a20', 2, -.2, true, 'ember');
+            if (mode === 'endless') { eKills++; eScore += 500; eDropT = 1.5; }
+          } else {
+            g.state = 'hurt'; g.t = g.boss ? .4 : .8; g.vx = Math.sign(d.vx || 1) * 2.8; g.vy = -1.6;
+          }
         } else {
-          const dmg = g.boss ? 5 : daggerDmg;
+          const dmg = g.boss ? Math.max(5, 4 + effDaggerDmg) : effDaggerDmg;
           g.hp -= dmg; g.flash = .2;
           sfx('daggerhit');
           if (g.hp <= 0) {
@@ -6694,13 +6783,13 @@ function hurtP(d, src) {
   // Without this write, levelDamageTaken stays at 0 forever and every
   // level win grants the no-damage medal automatically.
   levelDamageTaken = (levelDamageTaken || 0) + d;
-  P.vx = (P.x < src ? -4 : 4); P.vy = -4;
+  P.vx = (src === undefined || src === P.x) ? -P.dir * 3 : (P.x < src ? -4 : 4); P.vy = -4;
   shake = Math.min(shake + .3, .6);
   sfx('hurt');
   spawnP(P.x, P.y + 20, 10, '#c0392b', 3, .2);
   // First-damage tutorial. The block/parry hint sits in cooldown so
   // it doesn't try to show the same frame as the previous one.
-  if (S && S.tut) tutHint('dmg', 'Hold ' + keyLabel(S.keys.X) + ' to block; tap the moment a blade falls to parry.', 5.5);
+  if (S && S.tut) tutHint('dmg', 'Hold ' + keyLabel(S.keys.C) + ' to block; tap the moment a blade falls to parry.', 5.5);
   if (P.hp <= 0) dieP();
 }
 function dieP() {
@@ -6738,8 +6827,9 @@ function respawnAtCheck() {
   if (!P || P.checkX === undefined) return;
   P.x = P.checkX; P.y = P.checkY; P.vx = 0; P.vy = 0; P.h = FIGH; P.cr = false;
   P.state = 'idle';
-  P.hp = (mode === 'practice' ? 12 + 2 * (S.upg.vit || 0) : DIFF[S.diff].php + 2 * (S.upg.vit || 0));
-  P.iframes = 1.6; P.flash = 0; P.fall0 = P.y; P.dj = false; P.dashT = 0; P.dashCd = 0;
+  P.hp = getMaxHp();
+  P.iframes = 1.6; P.invuln = 1.6; P.flash = 0; P.fall0 = P.y; P.dj = false; P.dashT = 0; P.dashCd = 0; P.bzSlow = 0;
+  if (G) G.crum = {};
   P.swing = 0; P.deadT = 0; P.dk = 0; P.parryT = 0; P.parryCd = 0;
   P._attackHeld = false; P._chargeT = 0; P._heavySwing = 0; P._heavyHit = false; P._perfDashCd = 0;
   P.daggers = effDaggerMax; P.maxDaggers = effDaggerMax; P.tcool = 0;
@@ -6768,13 +6858,14 @@ function updPlayer(dt) {
   P.tcool = Math.max(0, (P.tcool || 0) - STEP);
   P.parryT = Math.max(0, (P.parryT || 0) - STEP);
   P.parryCd = Math.max(0, (P.parryCd || 0) - STEP);
+  P.bzSlow = Math.max(0, (P.bzSlow || 0) - STEP);
   P._perfDashCd = Math.max(0, (P._perfDashCd || 0) - STEP);
   if (P.comboT > 0) { P.comboT -= STEP; if (P.comboT <= 0) P.combo = 0; }
   const wasGround = P.ground, wasVy = P.vy;
-  if (jp.b && (P.parryCd || 0) <= 0) { P.parryT = .18; P.parryCd = .45; }
+  if (jp.b && (P.parryCd || 0) <= 0) { P.parryT = effParryWindow; P.parryCd = .45; }
   if (P.state !== 'rope' && P.state !== 'hang' && P.state !== 'climb') {
-    if (jp.a && !P.block && P.cool <= 0 && P.swing <= 0 && P.dashT <= 0 && !P.cr) {
-      // Stance detection: pick attack type based on player state
+    if (jp.a && !P.block && P.cool <= 0 && P.swing <= 0 && P.dashT <= 0) {
+      // Stance detection: pick attack type based on player state and swing immediately
       const isRunning = Math.abs(P.vx) > 1.5;
       const isPostParry = P.parryT > 0;
       if (!P.ground) P._attackType = 'piledriver';
@@ -6782,24 +6873,26 @@ function updPlayer(dt) {
       else if (isRunning) P._attackType = 'lunge';
       else if (isPostParry) P._attackType = 'counter';
       else P._attackType = 'slash';
+      const sCfg = stanceCfg(P._attackType);
+      P.swing = sCfg.dur; P.cool = .30; P.hitDone = false;
+      sfx(sCfg.sfx);
+      if (P.ground && !P.cr) P.vx += P.dir * 1.7;
       P._attackHeld = true; P._chargeT = 0; jp.a = 0;
-      sfx('heavycharge');
     }
     if (P._attackHeld) {
-      if (P.dashT > 0 || P.block || P.cr || P.state === 'hang' || P.state === 'climb' || P.state === 'rope') {
+      if (P.dashT > 0 || P.block || P.state === 'hang' || P.state === 'climb' || P.state === 'rope') {
         P._attackHeld = false; P._chargeT = 0;
       } else if (keys.a) {
         P._chargeT += STEP;
-        if (P._chargeT > 0.38 && Math.random() < 0.2) {
+        if (P._chargeT > 0.25 && P._chargeT < 0.38 && Math.random() < 0.2) {
           spawnP(P.x + P.dir * 10, P.y + 18, 1, '#ffd98c', 1.2, .05, true);
         }
-      } else {
-        P._attackHeld = false;
-        if (P.cool <= 0 && P.swing <= 0 && !P.block && P.dashT <= 0 && !P.cr) {
-          if (P._chargeT >= 0.38) startHeavyAttack();
-          else jp.a = 1;
+        if (P._chargeT >= 0.38 && !P.cr && P.swing <= 0 && (P._heavySwing || 0) <= 0) {
+          P._attackHeld = false; P._chargeT = 0;
+          startHeavyAttack();
         }
-        P._chargeT = 0;
+      } else {
+        P._attackHeld = false; P._chargeT = 0;
       }
     }
   }
@@ -6959,7 +7052,7 @@ function updPlayer(dt) {
   // melee. Aerial block retains its reduced movement (.3) but no
   // longer drops the input entirely.
   P.block = !!keys.b && P.swing <= 0;
-  const tgt = L * effRun * (P.block ? .3 : 1) * (P.cr ? .4 : 1);
+  const tgt = L * effRun * (P.block ? .3 : 1) * (P.cr ? .4 : 1) * (P.bzSlow > 0 ? .55 : 1);
   if (P.ground) {
     const acc = (L !== 0 && P.vx * L < -.1) ? .95 : .6;
     P.vx += clamp(tgt - P.vx, -acc, acc);
@@ -6973,7 +7066,7 @@ function updPlayer(dt) {
       if (P.stepT <= 0) { P.stepT = .27; sfx('step'); }
     }
   }
-  if (P.ground) { P.coyote = .1; P.dj = false; } else P.coyote -= STEP;
+  if (P.ground) { P.coyote = .1 + Math.min(0.12, effHangTime * 0.15); P.dj = false; } else P.coyote -= STEP;
   if (P.jbuf > 0 && !P.block && !P.cr) {
     if (P.ground || P.coyote > 0) {
       P.jbuf = 0; P.coyote = 0; P.vy = -effJump; P.ground = false; P.fall0 = P.y;
@@ -6991,7 +7084,7 @@ function updPlayer(dt) {
   if (!P.ground && P.vy > 1.2 && L !== 0 && !P.cr) {
     const wpx = P.x + L * (P.w / 2 + 3);
     if (solidAt(wpx, P.y + 12) || solidAt(wpx, P.y + P.h - 8)) {
-      P.vy = Math.min(P.vy, 1.5); P.ws = L; P.fall0 = P.y;
+      P.vy = Math.min(P.vy, Math.max(0.6, 1.5 - effHangTime * 1.2)); P.ws = L; P.fall0 = P.y;
       if (Math.random() < .35) spawnP(P.x + L * (P.w / 2), P.y + P.h * .6, 1, '#c8b088', .8, .1);
     }
   }
@@ -7048,7 +7141,7 @@ function updPlayer(dt) {
         if (Math.abs(dx) < rng && Math.sign(dx || P.dir) === P.dir) {
           // Stance-specific hit detection
           let inRange = false;
-          if (atk === 'piledriver') inRange = dy > -10 && dy < 60 && g.ground === false;  // hit airborne enemies below
+          if (atk === 'piledriver') inRange = dy > -14 && dy < 72;  // hit grounded and airborne enemies below
           else if (atk === 'sweep') inRange = Math.abs(dy) < 40;  // hit anything at foot level
           else if (atk === 'lunge') inRange = Math.abs(dy) < 50;  // normal reach
           else if (atk === 'counter') inRange = Math.abs(dy) < 50;
@@ -7104,17 +7197,22 @@ function updPlayer(dt) {
     if (chAt(c, b) === 'F') { const k = c + ',' + b; if (!G.crum[k]) G.crum[k] = { t: .55, gone: false, rt: 0 }; }
   }
   // pickups
+  const magR = 24 + Math.max(0, (effMagnetRange || 1) - 1) * 18;
   for (const p of G.picks) {
     if (p.taken) continue;
     if (p.type === 'relic') continue;  // relic pickup is handled in the dedicated loop below
-    if (Math.abs(P.x - p.x) < 24 && Math.abs(P.y + P.h / 2 - p.y) < 34) {
+    const pdx = P.x - p.x, pdy = (P.y + P.h / 2) - p.y;
+    if (effMagnetRange > 1 && Math.abs(pdx) < magR + 36 && Math.abs(pdy) < magR + 36) {
+      p.x += pdx * 0.12; p.y += pdy * 0.12;
+    }
+    if (Math.abs(pdx) < magR && Math.abs(pdy) < 34) {
       p.taken = true;
       if (p.type === 'key') {
         P.key = true; sfx('key');
         hint('The hall-key. Cold iron, warm with someone else\u2019s greed.');
         spawnP(p.x, p.y, 12, '#f0c860', 2.4, .05, true);
       } else {
-        P.hp = Math.min(P.hp + 3, (mode === 'practice' ? 12 + 2 * (S.upg.vit || 0) : DIFF[S.diff].php + 2 * (S.upg.vit || 0)) + 3);
+        P.hp = Math.min(P.hp + 3, getMaxHp() + 3);
         sfx('pick');
         spawnP(p.x, p.y, 12, '#6ac0e0', 2.2, .05, true);
       }
@@ -7184,13 +7282,13 @@ function updPlayer(dt) {
     const kL = keyLabel(S.keys.L), kR = keyLabel(S.keys.R), kU = keyLabel(S.keys.U);
     if (Math.abs(P.vx) > 1.6 && P.ground) tutHint('move',  'Walk with ' + kL + ' and ' + kR + '.');
     if (P.vy < -8 && !P.ground)        tutHint('jump',  'Jump with ' + kU + '. Press again mid-air to double-jump.');
-    if (P.swing > 0 && P.swing > .27)  tutHint('attack','Swing with ' + keyLabel(S.keys.V) + ' or click. Chain hits for a combo.');
+    if (P.swing > 0 && P.swing > .27)  tutHint('attack','Swing with ' + keyLabel(S.keys.X) + '. Hold for a heavy strike. Chain hits for a combo.');
     if (P.dj && !S.tut.djump && P.vy < -4)
       tutHint('djump', 'Mid-air jump! The second leap is shorter — use it to clear spikes.');
     if (P.state === 'hang' || P.state === 'climb' || P.state === 'rope')
       tutHint('climb', 'Climb with ' + kU + ' and ' + keyLabel(S.keys.D) + '. Jump off when ready.');
     if (P.dashT > 0 && P._perfDashCd != null && P._perfDashCd > .6)
-      tutHint('dash',  'Hold a direction and tap ' + keyLabel(S.keys.C) + ' to dash through arrows.');
+      tutHint('dash',  'Hold a direction and tap ' + keyLabel(S.keys.V) + ' to dash through arrows.');
   }
   // updDaggers
   updDaggers();
@@ -7327,7 +7425,7 @@ function updGuard(g) {
       else if (P.block && P.dir === -g.dir) {
         sfx('clash');
         spawnP((P.x + g.x) / 2, P.y + 16, 14, '#ffe08a', 3.4, .15, true);
-        P.vx = g.dir * 3 * relicBonus().blockKnock;
+        P.vx = g.dir * 3 * relicBonus().blockKnock * effBlockDR;
         hitStop = .06;
       } else hurtP(dmg, g.x);
     }
@@ -7348,8 +7446,8 @@ function updGuard(g) {
   if (g.boss && g.state === 'tell') {
     g.t -= STEP;
     if (g.t <= 0) {
-      // Execute the attack
-      g.state = g._queuedAtk || 'charge';
+      // Execute the attack — keep g._queuedAtk for dispatch inside state === 'attack'
+      g.state = 'attack';
       g.t = g._queuedDur || 0.5;
       g.vx = 0; g.hitDone = false;
     }
@@ -7367,16 +7465,17 @@ function updGuard(g) {
       if (Math.abs(P.x - g.x) < 45 && Math.abs(P.y - g.y) < 50 && !g.hitDone) {
         g.hitDone = true;
         if (P.parryT > 0 && P.dir === -g.dir) doParryMe(g);
-        else if (P.block && P.dir === -g.dir) { sfx('clash'); P.vx = g.dir * 2; hitStop = .05; }
+        else if (P.block && P.dir === -g.dir) { sfx('clash'); P.vx = g.dir * 2 * effBlockDR; hitStop = .05; }
         else hurtP(dmg + 1, g.x);
         shake = Math.max(shake, .4);
       }
       if (g.t <= 0) { g.state = 'rec'; g.t = .7; g.vx = 0; }
     } else if (g._queuedAtk === 'whip') {
-      // Warden Mehrun (stage 7): long reach, pull
-      if (Math.abs(P.x - g.x) < 90 && !g.hitDone) {
+      // Warden Mehrun (stage 7): long reach, pull (vertical check included)
+      if (Math.abs(P.x - g.x) < 90 && Math.abs(P.y - g.y) < 55 && !g.hitDone) {
         g.hitDone = true;
         if (P.parryT > 0 && P.dir === -g.dir) doParryMe(g);
+        else if (P.block && P.dir === -g.dir) { sfx('clash'); P.vx = g.dir * 1.5 * effBlockDR; hitStop = .05; }
         else { hurtP(dmg, g.x); P.vx = -P.dir * 1.5; }
       }
       if (g.t <= 0) { g.state = 'rec'; g.t = .9; }
@@ -7525,7 +7624,7 @@ function updGuard(g) {
       if (Math.abs(P.x - g.x) < 40 && Math.abs(P.y - g.y) < 52 && !g.hitDone) {
         g.hitDone = true;
         if (P.parryT > 0 && P.dir === -g.dir) doParryMe(g);
-        else if (P.block && P.dir === -g.dir) { sfx('clash'); P.vx = g.dir * 3 * relicBonus().blockKnock; hitStop = .06; }
+        else if (P.block && P.dir === -g.dir) { sfx('clash'); P.vx = g.dir * 3 * relicBonus().blockKnock * effBlockDR; hitStop = .06; }
         else hurtP(dmg, g.x);
       }
       if (g.t <= 0) { g.state = 'rec'; g.t = .6; g.vx = 0; }
@@ -7620,7 +7719,7 @@ function updGuard(g) {
         else if (P.block && P.dir === -g.dir) {
           sfx('clash');
           spawnP((P.x + g.x) / 2, P.y + 16, 14, '#ffe08a', 3.4, .15, true);
-          P.vx = g.dir * 2 * relicBonus().blockKnock;
+          P.vx = g.dir * 2 * relicBonus().blockKnock * effBlockDR;
           g.vx = -g.dir * 1.8;
           hitStop = .06;
         } else hurtP(dmg, g.x);
@@ -7685,7 +7784,7 @@ function updArrows() {
     if (Math.abs(a.x - P.x) < 12 && a.y > P.y - 2 && a.y < P.y + P.h + 2) {
       const facing = (a.vx > 0 && P.dir === -1) || (a.vx < 0 && P.dir === 1);
       if (P.parryT > 0 && facing) { doParryArrow(); G.arrows.splice(i, 1); continue; }
-      else if (P.block && facing) { sfx('clash'); spawnP(a.x, a.y, 8, '#ffe08a', 2.5, .1, true); hitStop = .05; }
+      else if (P.block && facing) { sfx('clash'); P.vx += Math.sign(a.vx || 1) * 1.2 * effBlockDR; spawnP(a.x, a.y, 8, '#ffe08a', 2.5, .1, true); hitStop = .05; }
       else hurtP(1, a.x);
       G.arrows.splice(i, 1); continue;
     }
@@ -7959,8 +8058,8 @@ function startLevel(i) {
   G.needKey = G.picks.some(p => p.type === 'key');
   G.needBoss = G.guards.some(g => g.boss);
   G.interior = !!(G.theme && G.theme.in);
-  const baseHp = mode === 'practice' ? 12 : DIFF[S.diff].php;
-  P = mkPlayer(G.spawn.x, G.spawn.y, baseHp + 2 * (S.upg.vit || 0));
+  P = mkPlayer(G.spawn.x, G.spawn.y, getMaxHp());
+  P.revives = revivesLeft;
   parts.length = 0; elapsed = 0;
   banner = { t: G.name, life: 2.6 };
   camx = clamp(P.x - W / 2, 0, G.cols * T - W);
@@ -8009,7 +8108,7 @@ function winLevel() {
   sfx('win'); sfx('victory'); stopAmbience();
   const ms = Math.floor(elapsed * 1000);
   const comboBonus = P.comboMax * 5;
-  const gained = (100 + li * 2 + (elapsed < curPar ? 50 : 0) + comboBonus) * 5;
+  const gained = Math.round((100 + li * 2 + (elapsed < curPar ? 50 : 0) + comboBonus) * 5 * (effHonorMult || 1));
   S.honor = (S.honor || 0) + gained;
   const k = 'c' + li;
   if (!S.best[k] || ms < S.best[k]) S.best[k] = ms;
@@ -8104,7 +8203,7 @@ function show(n) {
   if (n) {
     const ov = OV[n];
     if (ov) {
-      const btns = Array.from(ov.querySelectorAll('button.btn, button.lvl-btn'));
+      const btns = Array.from(ov.querySelectorAll('button.btn, button.lvl-btn')).filter(b => b.style.display !== 'none' && b.offsetParent !== null);
       if (btns.length) kFocus(btns, 0);
     }
   }
@@ -8147,6 +8246,7 @@ function tickBossIntro(dt) {
   if (bossIntro.t >= bossIntro.dur) {
     bossIntro = null;
     STATE = 'play';
+    if (typeof syncTouch === 'function') syncTouch();
   }
 }
 function drawBossIntro() {
@@ -8187,22 +8287,32 @@ function drawBossIntro() {
   const lineW = 200 * slideIn;
   X.fillStyle = 'rgba(240,200,80,0.4)';
   X.fillRect(W / 2 - lineW / 2, nameY + 50 + dy, lineW, 1);
-  // "Press any key to skip" after 0.8s
+  // "Press any key / tap to skip" after 0.8s (placed at H-16 clear of #hint)
   if (bossIntro.t > 0.8) {
     const a = 0.5 + 0.5 * Math.sin(bossIntro.t * 4);
     X.fillStyle = 'rgba(232,213,168,' + a.toFixed(2) + ')';
     X.font = '11px Georgia';
-    X.fillText('— press any key to skip —', W / 2, H - 30);
+    X.fillText((typeof canTouch === 'function' && canTouch()) ? '— tap or press any key to skip —' : '— press any key to skip —', W / 2, H - 16);
   }
   X.globalAlpha = 1;
   X.restore();
 }
-// Skip handler — any key skips the boss intro
+// Skip handler — any key or tap skips the boss intro
 function trySkipBossIntro() {
   if (!bossIntro) return false;
   if (bossIntro.t < 0.4) return false; // can't skip the first 0.4s
   bossIntro.t = bossIntro.dur; // force-end
+  if (typeof G !== 'undefined' && G && typeof P !== 'undefined' && P) {
+    camx = clamp(P.x - W / 2, 0, G.cols * T - W);
+    camy = clamp(P.y - H / 2, 0, Math.max(0, G.rows * T - H));
+  }
+  bossIntro = null;
+  STATE = 'play';
+  if (typeof syncTouch === 'function') syncTouch();
   return true;
+}
+if (typeof cv !== 'undefined' && cv && cv.addEventListener) {
+  cv.addEventListener('pointerdown', () => { if (STATE === 'cinematic') trySkipBossIntro(); });
 }
 function beginMode(m) {
   mode = m;
@@ -8261,7 +8371,7 @@ document.body.addEventListener('click', e => {
     case 'sound':     S.snd = S.snd ? 0 : 1; persist(); refreshSet(); if (!S.snd) { stopAmbience(); musStop(); } else if (STATE === 'play') { musStart(mode === 'endless' ? 7 : Math.floor(li / 10), mode !== 'endless' && li % 10 === 9); } break;
     case 'shake':     S.shk = S.shk ? 0 : 1; persist(); refreshSet(); break;
     case 'tmode':     S.touch = S.touch === 'auto' ? 'on' : S.touch === 'on' ? 'off' : 'auto'; persist(); refreshSet(); syncTouch(); break;
-    case 'fx':        S.fx = S.fx ? 0 : 1; persist(); refreshSet(); break;
+    case 'fx':        S.fx = S.fx ? 0 : 1; if (typeof GFX !== 'undefined') GFX.on = !!S.fx; persist(); refreshSet(); break;
     case 'edit':      startEdit(); break;
     case 'treset':    S.tlay = null; S.tsize = 1; document.getElementById('tsize').value = 1; applyTLayout(); persist(); break;
     case 'tdone':     endEdit(); break;
@@ -8428,7 +8538,7 @@ function showSlotSelect() {
         const o = JSON.parse(localStorage.getItem(SLOT_KEYS[n]) || '{}');
         const at = campSnap(Math.min(o.un || 0, 119));
         const stage = Math.floor(at / 10);
-        meta = STAGES[stage] + ' · ' + campNum(at) + '/6<br>' + (o.honor || 0) + ' honor · ' + achUnlocked() + ' ★';
+        meta = STAGES[stage] + ' · ' + campNum(at) + '/6<br>' + (o.honor || 0) + ' honor · ' + Object.keys(o.medals || {}).filter(k => k.startsWith('ach_') && o.medals[k]).length + ' ★';
       } catch (e) {}
     }
     const isCurrent = (S.slot || 0) === n;
@@ -8442,6 +8552,9 @@ function showSlotSelect() {
   // Show as a quick modal — reuse ov-stat panel
   const list = document.getElementById('stat-list');
   if (list) {
+    const sh = document.getElementById('stat-h'), ss = document.getElementById('stat-sub');
+    if (sh) sh.textContent = 'Save Slots';
+    if (ss) ss.textContent = 'Choose, save, or erase a journey.';
     list.innerHTML = html.join('');
     show('stat');
     list.querySelectorAll('.slot-card').forEach(card => {
@@ -8469,6 +8582,9 @@ function showSlotSelect() {
 }
 function showStats() {
   const list = document.getElementById('stat-list'); if (!list) return;
+  const sh = document.getElementById('stat-h'), ss = document.getElementById('stat-sub');
+  if (sh) sh.textContent = 'The Records of the Court';
+  if (ss) ss.textContent = 'Your journey, in numbers.';
   const st = S.stats || {};
   const totalLevels = Math.max(1, campCleared(S.un));
   // Find longest cleared run (sum of best time per level cleared)
@@ -8523,7 +8639,7 @@ function refreshSet() {
   // Volume sliders
   const setVol = (id, v) => {
     const el = document.getElementById(id), lbl = document.getElementById(id + '-v');
-    if (!el) return; el.value = (v || 1).toFixed(2); if (lbl) lbl.textContent = (v || 1).toFixed(2);
+    if (!el) return; const val = (v ?? 1); el.value = val.toFixed(2); if (lbl) lbl.textContent = val.toFixed(2);
   };
   setVol('v-master', S.volMaster);
   setVol('v-music',  S.volMusic);
@@ -8621,9 +8737,20 @@ function slotLoad(n) {
   try {
     const raw = localStorage.getItem(SLOT_KEYS[n]); if (!raw) return false;
     let obj = JSON.parse(raw); if (typeof obj !== 'object' || !obj) return false;
-    // Apply patch (same fields as import)
+    // Apply full defaults (matches importSave() so minimal slots never crash)
     if (!obj.upg) obj.upg = {};
     if (!obj.best) obj.best = {};
+    if (obj.un === undefined) obj.un = 0;
+    if (obj.honor === undefined) obj.honor = 0;
+    if (obj.diff === undefined) obj.diff = 1;
+    if (obj.snd === undefined) obj.snd = 1;
+    if (obj.shk === undefined) obj.shk = 1;
+    if (obj.touch === undefined) obj.touch = 'auto';
+    if (obj.tsize === undefined) obj.tsize = 1;
+    if (obj.tlay === undefined) obj.tlay = null;
+    if (obj.fx === undefined) obj.fx = 1;
+    if (!obj.appear) obj.appear = {};
+    if (!obj.rides) obj.rides = {};
     if (obj.volMaster === undefined) obj.volMaster = 1;
     if (obj.volMusic  === undefined) obj.volMusic  = 1;
     if (obj.volSfx    === undefined) obj.volSfx    = 1;
@@ -8640,6 +8767,7 @@ function slotLoad(n) {
     if (!obj.keys)    obj.keys = { L:'ArrowLeft', R:'ArrowRight', U:'ArrowUp', D:'ArrowDown', V:'KeyV', X:'KeyX', C:'KeyC', F:'KeyF', P:'Escape' };
     S = obj;
     S.slot = n;
+    if (typeof GFX !== 'undefined') GFX.on = !!S.fx;
     persist();
     applyUpgrades();
     refreshSet();
@@ -8697,41 +8825,22 @@ function wireKeyRebind() {
 
 function ensureSettingsExtras() {
   const panel = document.querySelector('#ov-set .panel'); if (!panel) return;
-  // The "Back" button is inside .btnwrap, not a direct child of .panel.
-  // insertBefore needs the reference to be a child of the target parent,
-  // so insert into the button's actual parent (.btnwrap) instead.
-  const back = panel.querySelector('button.pri[data-a="menu"]') || panel.lastElementChild;
-  const host = back ? back.parentNode : panel;
-  // [BUGFIX] the original mk() helper looked up a non-existent data-a button and
-  // threw. Volume buttons call cycleVol directly instead.
-  function mkVol(id, label, volKey) {
-    if (document.getElementById(id)) return;
-    const b = document.createElement('button'); b.className = 'btn'; b.id = id;
-    b.textContent = label;
-    b.onclick = () => { audio(); cycleVol(volKey); };
-    host.insertBefore(b, back);
-  }
-  function mk(id, label, action) {
-    if (document.getElementById(id)) return;
-    const b = document.createElement('button'); b.className = 'btn'; b.id = id;
-    b.textContent = label; b.onclick = () => audio() && document.querySelector('button[data-a="' + action + '"]').click();
-    host.insertBefore(b, back);
-  }
-  if (!document.getElementById('b-volmaster')) mkVol('b-volmaster', 'Master Volume — 100%', 'volMaster');
-  if (!document.getElementById('b-volmusic'))  mkVol('b-volmusic',  'Music Volume — 100%',  'volMusic');
-  if (!document.getElementById('b-volsfx'))    mkVol('b-volsfx',    'SFX Volume — 100%',    'volSfx');
-  if (!document.getElementById('b-volamb'))    mkVol('b-volamb',    'Ambience Volume — 100%','volAmb');
+  // Volume sliders already exist in the Audio section — do NOT inject
+  // duplicate Volume buttons into Save data. Place the 3 compact Practice
+  // toggles inside the Gameplay section so Settings fits cleanly on 720p.
+  const sections = panel.querySelectorAll('.set-section');
+  const gpSec = sections[2] || panel;
   if (!document.getElementById('b-practice-inv')) {
     const b = document.createElement('button'); b.className = 'btn'; b.id = 'b-practice-inv'; b.dataset.a = 'practice_inv';
-    host.insertBefore(b, back);
+    gpSec.appendChild(b);
   }
   if (!document.getElementById('b-practice-dag')) {
     const b = document.createElement('button'); b.className = 'btn'; b.id = 'b-practice-dag'; b.dataset.a = 'practice_dag';
-    host.insertBefore(b, back);
+    gpSec.appendChild(b);
   }
   if (!document.getElementById('b-practice-noen')) {
     const b = document.createElement('button'); b.className = 'btn'; b.id = 'b-practice-noen'; b.dataset.a = 'practice_noen';
-    host.insertBefore(b, back);
+    gpSec.appendChild(b);
   }
 }
 
@@ -8782,6 +8891,7 @@ function importSave() {
         if (!obj.keys) obj.keys = { L:'ArrowLeft', R:'ArrowRight', U:'ArrowUp', D:'ArrowDown', V:'KeyV', X:'KeyX', C:'KeyC', F:'KeyF', P:'Escape' };
         delete obj.v;
         S = obj;
+        if (typeof GFX !== 'undefined') GFX.on = !!S.fx;
         persist();
         applyUpgrades();
         refreshSet();
@@ -8905,7 +9015,14 @@ function renderLevelSelect() {
     const m = S.medals['c' + g];
     const med = m && m.clear ? (m.par ? (m.nodmg ? '★⏱🛡' : '★⏱') : (m.nodmg ? '★🛡' : '★')) : '';
     b.innerHTML = '<span class="lname">' + (l === 9 ? '👑' : (k + 1)) + '</span><span class="lmeta">' + (best ? fmt(best) : (unlocked ? (l === 9 ? 'Boss' : '—') : '🔒')) + ' ' + med + '</span>';
-    if (unlocked) b.onclick = () => { audio(); sfx('click'); mode = 'campaign'; beginLevel(g); };
+    if (unlocked) b.onclick = () => {
+      audio(); sfx('click'); mode = 'campaign';
+      if (!S.allun && typeof JOURNEYS !== 'undefined' && typeof rideDone === 'function') {
+        const pendingRide = JOURNEYS.find(j => j.id !== 'dawn' && g >= (j.after + 1) * 10 && S.un >= (j.after + 1) * 10 && !rideDone(j.id));
+        if (pendingRide) { showRideStory(pendingRide); return; }
+      }
+      beginLevel(g);
+    };
     lv.appendChild(b);
   }
   grid.appendChild(lv);
@@ -10691,7 +10808,7 @@ function sprinkleLevelProps(rows, stage, seed) {
   const width = rows[0].length, NR = rows.length;
   const props = [];
   const at = (c, r) => (c < 0 || c >= width || r < 0 || r >= NR) ? '#' : rows[r][c];
-  const solidC = ch => ch === '#' || ch === 'M' || ch === 'L' || ch === 'F' || ch === 'G';
+  const solidC = ch => ch === '#' || ch === 'M' || ch === 'L' || ch === 'G';
   const busyC = ch => ch === 'R' || ch === 'D' || ch === 'G' || ch === '@' || ch === 'E' || ch === 'P';
   const used = [];                     // [x, y, halfW] of placed props
   const clash = (x, y, hw) => used.some(u => Math.abs(u[1] - y) < 40 && Math.abs(u[0] - x) < hw + u[2] + 12);
@@ -11911,6 +12028,19 @@ function drawFig(o, skin, robe, trim, turban, jewel, scale, isP) {
       X.beginPath(); X.moveTo(14 - sR + 2, -24); X.lineTo(14 + sR - 2, -24); X.stroke();
     }
   }
+  // parry telegraph: bright glowing cyan/gold ring while P.parryT > 0
+  if (isP && P.parryT > 0) {
+    const pk = clamp(P.parryT / Math.max(0.01, effParryWindow), 0, 1);
+    X.save();
+    X.globalCompositeOperation = 'lighter';
+    X.strokeStyle = 'rgba(140,240,255,' + (0.45 + 0.5 * pk).toFixed(2) + ')';
+    X.lineWidth = 3.2;
+    X.beginPath(); X.arc(14, -24, 15 + (1 - pk) * 7, -1.3, 1.3); X.stroke();
+    X.strokeStyle = 'rgba(255,245,190,' + (0.6 * pk).toFixed(2) + ')';
+    X.lineWidth = 1.6;
+    X.beginPath(); X.arc(14, -24, 12, 0, 6.28); X.stroke();
+    X.restore();
+  }
 
   // swing trail (slightly wider and brighter)
   if (isP && P.swing > 0) {
@@ -11924,9 +12054,7 @@ function drawFig(o, skin, robe, trim, turban, jewel, scale, isP) {
     X.beginPath(); X.arc(4, -31, 36, sCfg.arcStart, r.weaponAng); X.stroke();
     X.restore();
   }
-  X.restore();
-
-  // enemy extras: variant insignia, then combat telegraph
+  // enemy variant insignia (drawn in figure-local space before X.restore())
   if (!isP && o.variant === 'heavy' && S.fx) {
     X.save(); X.translate(-4, -22);
     X.fillStyle = '#5a3a1a'; X.beginPath(); X.arc(0, 0, 8, 0, 6.28); X.fill();
@@ -11951,6 +12079,9 @@ function drawFig(o, skin, robe, trim, turban, jewel, scale, isP) {
     X.closePath(); X.fill();
     X.restore();
   }
+  X.restore();
+
+  // enemy combat telegraph
   if (!isP && o.hp > 0 && (o.state === 'wind' || o.state === 'charge')) {
     X.save(); X.translate(o.x, o.y - 16);
     const k = Math.sin(gt * 10) * .5 + .5;
@@ -12750,8 +12881,13 @@ function colourGrade() {
    25. RENDER
    ============================================================ */
 const popups = [];
-function addPopup(text, col) {
-  popups.push({ x: W / 2, y: 120, vy: -36, life: 1.4, maxLife: 1.4, text: text, col: col || '#ffd98c' });
+function addPopup(text, col, tag) {
+  if (tag) {
+    for (let i = popups.length - 1; i >= 0; i--) {
+      if (popups[i].tag === tag) popups.splice(i, 1);
+    }
+  }
+  popups.push({ x: W / 2, y: 120, vy: -36, life: 1.4, maxLife: 1.4, text: text, col: col || '#ffd98c', tag: tag || null });
 }
 function renderPopups() {
   for (const p of popups) {
@@ -12793,8 +12929,7 @@ function renderHitStop() {
 }
 function renderHPBar() {
   if (!P || STATE === 'menu' || STATE === 'over') return;
-  const vit = (S.upg && S.upg.vit) || 0;
-  const max = Math.max(P.hp, mode === 'practice' ? 12 + 2 * vit : DIFF[S.diff].php + 2 * vit);
+  const max = Math.max(P.hp, getMaxHp());
   // v52 — health as an illuminated cartouche: lacquer plate, double gold
   // rule, pointed ends, pomegranate fill with a sheen, a tick for every two
   // points of health, and a jewel medallion at its head.
@@ -12920,11 +13055,12 @@ function drawForeground() {
     }
     X.globalAlpha = 1;
   } else {
-    X.fillStyle = G.theme.mid; X.globalAlpha = .7;
+    // Soft low parallax silhouettes so player feet and hazards stay readable
+    X.fillStyle = G.theme.mid; X.globalAlpha = .24;
     for (let i = 0; i < 5; i++) {
       const px = ((i * 600 - fgCamX) % (W + 1200) + (W + 1200)) % (W + 1200) - 600;
       X.beginPath();
-      X.moveTo(px, H + 50); X.lineTo(px + 150, H - 150 + Math.sin(i) * 50); X.lineTo(px + 300, H + 50);
+      X.moveTo(px, H + 40); X.lineTo(px + 150, H - 52 + Math.sin(i) * 16); X.lineTo(px + 300, H + 40);
       X.fill();
     }
     X.globalAlpha = 1;
@@ -13192,10 +13328,11 @@ function render() {
         y += 22;
       }
     } else {
+      const bossHudOn = document.getElementById('boss-hud')?.classList.contains('on');
       X.font = 'bold 22px Georgia';
       X.fillStyle = 'rgba(240,208,128,.95)';
       X.shadowBlur = 6;
-      X.fillText(banner.t, W / 2, 100);
+      X.fillText(banner.t, W / 2, bossHudOn ? 148 : 100);
     }
     X.shadowBlur = 0;
     X.restore();
@@ -13259,7 +13396,14 @@ function update(dt) {
     }
   }
   if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) document.getElementById('hint').style.opacity = 0; }
+  if (STATE === 'cinematic') { const hEl = document.getElementById('hint'); if (hEl) hEl.style.opacity = 0; }
   if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
+  if (!(RIDE.on && G && G.ride)) {
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const q = popups[i]; q.life -= dt; q.y += q.vy * dt;
+      if (q.life <= 0) popups.splice(i, 1);
+    }
+  }
   shake = Math.max(0, shake - dt * 2);
   updParts();
   if (RIDE.on && G && G.ride) { rideUpdate(dt); return; }
@@ -13336,6 +13480,17 @@ function update(dt) {
         persist();
         document.getElementById('ed-t').innerHTML = 'You survived <b>' + eWave + '</b> waves and felled <b>' + eKills + '</b> swordsmen.<br>Score: <b>' + sc + '</b> &nbsp;·&nbsp; Best: <b>' + Math.max(sc, S.eb) + '</b>' + (honorFromEndless > 0 ? '<br><span style="color:#c9a24a">+ ' + honorFromEndless + ' honor earned</span>' : '');
         show('end'); STATE = 'over'; syncTouch();
+      } else if (P.revives > 0) {
+        P.revives--;
+        P.hp = Math.ceil(getMaxHp() * 0.5); P.hpDisplay = P.hp;
+        P.iframes = 2.0; P.invuln = 2.0; P.flash = 0; P.state = 'idle'; P.deadT = 0; P.dk = 0;
+        P.vx = 0; P.vy = -3;
+        STATE = 'play';
+        banner = { t: 'Revenant — risen! (' + P.revives + ' left)', life: 1.8 };
+        sfx('check');
+        spawnP(P.x, P.y + 22, 18, '#ffd98c', 3.2, .05, true);
+        if (S.snd) musStart(mode === 'endless' ? 7 : Math.floor(li / 10), mode !== 'endless' && li % 10 === 9);
+        syncTouch();
       } else if (P.checkX !== undefined) {
         respawnAtCheck();
       } else {
@@ -13344,9 +13499,9 @@ function update(dt) {
       }
     }
   }
-  // ambience gain target
+  // ambience gain target (decoupled from volSfx)
   if (ambGain && AC) {
-    const volA = (S.volAmb || 1) * (S.volSfx || 1);
+    const volA = (S.volAmb ?? 1);
     const target = (S.snd && STATE === 'play' && !paused) ? 0.14 * volA : 0;
     ambGain.gain.value += (target - ambGain.gain.value) * .2;
   }
@@ -13585,15 +13740,20 @@ requestAnimationFrame(loop);
   // initial music: a soft ambient pad
   if (S && S.snd) musStart(0);
   let dismissed = false;
+  function onKey(e) {
+    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape') { e.preventDefault(); dismiss(); }
+  }
   function dismiss() {
     if (dismissed) return;
     dismissed = true;
+    removeEventListener('keydown', onKey);
     splash.classList.add('hide');
     musStop();
     toMenu();
     if (S && S.snd) musStart(11);
   }
   splash.addEventListener('click', dismiss);
+  addEventListener('keydown', onKey);
   // auto-dismiss after 4s
   setTimeout(dismiss, 4000);
 })();
@@ -13816,6 +13976,7 @@ X.strokeStyle='rgba(255,255,255,.85)';X.lineWidth=0.9;X.beginPath();X.moveTo(2,-
 }
 X.restore();
 if(blocking){X.save();X.translate(12,-26);X.fillStyle='#6a3a1a';X.beginPath();X.arc(0,0,7.5,0,6.28);X.fill();X.strokeStyle='#c9a24a';X.lineWidth=1.4;X.beginPath();X.arc(0,0,7.5,0,6.28);X.stroke();X.fillStyle='#c9a24a';X.beginPath();X.arc(0,0,1.8,0,6.28);X.fill();for(let i=0;i<4;i++){const a=i*Math.PI/2+0.78;X.beginPath();X.arc(Math.cos(a)*4.6,Math.sin(a)*4.6,0.9,0,6.28);X.fill();}X.restore();}
+if(isP&&P.parryT>0){const pk=clamp(P.parryT/Math.max(0.01,effParryWindow),0,1);X.save();X.globalCompositeOperation='lighter';X.strokeStyle='rgba(140,240,255,'+(0.45+0.5*pk).toFixed(2)+')';X.lineWidth=3.2;X.beginPath();X.arc(14,-26,14+(1-pk)*7,-1.3,1.3);X.stroke();X.strokeStyle='rgba(255,245,190,'+(0.6*pk).toFixed(2)+')';X.lineWidth=1.6;X.beginPath();X.arc(14,-26,11,0,6.28);X.stroke();X.restore();}
 if(isP&&P.swing>0){const sCfg=stanceCfg(P._attackType||'slash');const k=1-P.swing/sCfg.dur;const fd=Math.sin(Math.PI*Math.min(1,Math.max(0,k)));const up=wAng>=sCfg.arcStart;const span=Math.min(1.25,Math.abs(wAng-sCfg.arcStart));const a0=up?wAng-span:wAng+span;X.save();X.globalCompositeOperation='lighter';X.lineCap='round';X.strokeStyle=sCfg.trailCol+(0.30*fd).toFixed(3)+')';X.lineWidth=sCfg.trailW*.75;X.beginPath();X.arc(3,-30,33,a0,wAng,!up);X.stroke();X.strokeStyle='rgba(255,248,225,'+(0.38*fd).toFixed(3)+')';X.lineWidth=1.4;X.beginPath();X.arc(3,-30,36,a0+(up?span*.35:-span*.35),wAng,!up);X.stroke();X.restore();}
 X.restore();
 if(!isP&&o&&o.hp>0&&(o.state==='wind'||o.state==='charge')){
@@ -15055,7 +15216,7 @@ updPlayer = function () {
    Toggle all enhanced visual passes live with key 4 (A/B compare).
    ============================================================ */
 const GFX = {
-  on: true,
+  on: (typeof S !== 'undefined' && S && S.fx !== undefined) ? !!S.fx : true,
   mobile: (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || Math.min(innerWidth, innerHeight) <= 500,
   lowPower: ((typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || Math.min(innerWidth, innerHeight) <= 500) && Math.min(innerWidth, innerHeight) <= 420,
   noise: true,
@@ -15837,15 +15998,20 @@ function w3dDraw(c0, c1, cx, cy) {
 addEventListener('keydown', e => {
   if (e.code !== 'Digit3' || e.repeat) return;
   if (typeof actionFromCode === 'function' && actionFromCode(e.code)) return;
+  if (W3D.ok === false) {
+    if (typeof addPopup === 'function' && G) { try { addPopup('3D unavailable on this device', '#ffaa88', 'view3d'); } catch (er) {} }
+    return;
+  }
   W3D.on = !W3D.on;
-  if (typeof addPopup === 'function' && G) { try { addPopup(W3D.on ? '3D view' : '2D view'); } catch (er) {} }
+  if (typeof addPopup === 'function' && G) { try { addPopup(W3D.on ? '3D view' : '2D view', '#ffd98c', 'view3d'); } catch (er) {} }
 });
 // key 4 toggles enhanced PBR, reflections, volumetric light, motion blur & post-FX
 addEventListener('keydown', e => {
   if (e.code !== 'Digit4' || e.repeat) return;
   if (typeof actionFromCode === 'function' && actionFromCode(e.code)) return;
   GFX.on = !GFX.on;
-  if (typeof addPopup === 'function' && G) { try { addPopup(GFX.on ? 'Enhanced FX ON' : 'Enhanced FX OFF'); } catch (er) {} }
+  if (typeof S !== 'undefined') { S.fx = GFX.on ? 1 : 0; if (typeof persist === 'function') persist(); if (typeof refreshSet === 'function') refreshSet(); }
+  if (typeof addPopup === 'function' && G) { try { addPopup(GFX.on ? 'Enhanced FX ON' : 'Enhanced FX OFF', '#ffd98c', 'fx4'); } catch (er) {} }
 });
 
 /* ---------- open-air levels: pillars holding up floating platforms ----------
@@ -16739,7 +16905,7 @@ function rideZone(x, type) { const C = RIDE.C; if (!C) return null; for (const z
 function rideGapAt(x) { const C = RIDE.C; for (const g of C.gaps) if (x >= g.x0 && x <= g.x1) return g; return null; }
 
 /* ---------- starting, resetting and winning a ride ---------- */
-function rideMaxHp() { const vit = (S.upg && S.upg.vit) || 0; return DIFF[S.diff].php + 2 * vit; }
+function rideMaxHp() { return getMaxHp(); }
 function startRide(id, standalone) {
   const j = JOURNEYS.find(q => q.id === id); if (!j) return;
   const idx = JOURNEYS.indexOf(j);
@@ -16759,6 +16925,7 @@ function startRide(id, standalone) {
     crum: {}, interior: false, cols: Math.ceil(RIDE.C.len / T), rows: 17, g: null, atFx: [], spawn: null, hints: {},
   };
   P = mkPlayer(0, 0, rideMaxHp());
+  P.revives = revivesLeft;
   P.w = 40; P.h = 70; P.ground = true;
   parts.length = 0; popups.length = 0;
   elapsed = 0; levelDamageTaken = 0; paused = false;
@@ -16819,7 +16986,7 @@ function rideWin() {
   rSfx('win'); rSfx('victory');
   const ms = Math.floor(elapsed * 1000);
   const par = RIDE.C.finishX / (RV.BASE * 1.05);
-  const gained = (300 + JOURNEYS.indexOf(j) * 80 + st.coins * 5 + (elapsed < par ? 150 : 0) + (st.dmg === 0 ? 200 : 0)) * 5;
+  const gained = Math.round((300 + JOURNEYS.indexOf(j) * 80 + st.coins * 5 + (elapsed < par ? 150 : 0) + (st.dmg === 0 ? 200 : 0)) * 5 * (effHonorMult || 1));
   S.honor = (S.honor || 0) + gained;
   if (!S.rides) S.rides = {};
   const r = S.rides[j.id] || { clear: 0, best: 0, nodmg: 0, par: 0 };
@@ -16859,6 +17026,14 @@ function rideUpdate(dt) {
   if (STATE === 'dying') {
     st.deadT += dt; p.v = Math.max(0, p.v - 400 * dt); p.x += p.v * dt;
     if (st.deadT > 1.4 && STATE === 'dying') {
+      if (P && P.revives > 0) {
+        P.revives--;
+        P.hp = Math.ceil(rideMaxHp() * 0.5); P.hpDisplay = P.hp; P.iframes = 2.0;
+        st.deadT = 0; STATE = 'play';
+        banner = { t: 'Revenant — back in the saddle! (' + P.revives + ' left)', life: 1.8 };
+        rSfx('check');
+        return;
+      }
       STATE = 'over';
       const dd = document.getElementById('dd-t');
       if (dd) dd.textContent = 'Thrown from the saddle. Ride again from the last banner.';
@@ -17017,7 +17192,7 @@ function rideHooves() {
   let guard = 0;
   while (st.hoofT < a.currentTime + .25 && guard++ < 6) {
     const base = st.hoofT - a.currentTime;
-    const v = .035 * (S.volSfx || 1);
+    const v = .035 * (S.volSfx ?? 1);
     rNoise(.06, v, 260, base); rNoise(.06, v, 300, base + spb * .19); rNoise(.08, v * 1.5, 200, base + spb * .38);
     st.hoofT += spb;
   }
@@ -17293,7 +17468,7 @@ function rideFinale(dt) {
     if (r && r.x >= C.finishX && p.x < C.finishX) rideFail('The outrider reached the gate first — try again');
   } else if (j.finale === 'duel') {
     const b = st.en.find(e => e.boss && e.type === 'sword');
-    if (b && b.st !== 'dead' && p.x > C.finishX - 900) C.finishX = p.x + 900;
+    if (b && b.st !== 'dead' && p.x > C.finishX - 900) C.finishX = Math.min(C.len, p.x + 900);
   } else if (j.finale === 'bridge') { /* handled by the collapsing ground */ }
 }
 function rideFinishOpen() {
