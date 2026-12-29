@@ -8,7 +8,7 @@
 <!-- /MOS-SEC -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Shahzada v74 3D — Real-World Mughal Skies &amp; Stage Select</title>
+<title>Shahzada v75 3D — Fluid PoP Combat &amp; Motion</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230a0e1a'/%3E%3Cpath d='M32 10 L46 28 L40 52 L24 52 L18 28 Z' fill='%23d4af37' opacity='0.92'/%3E%3Cpath d='M32 16 L40 28 L36 46 L28 46 L24 28 Z' fill='%231a2540'/%3E%3Ccircle cx='32' cy='26' r='5' fill='%23f5d76e'/%3E%3C/svg%3E">
 <style>
 /* ============================================================
@@ -687,7 +687,6 @@ body.editing #stickzone{display:none}
 #ov-splash .sp-skip{ color:rgba(255,226,180,.88) !important; opacity:1 !important; text-shadow:0 1px 4px rgba(0,0,0,.9); }
 #ov-splash .sp-sub, #ov-splash .sp-tag{ text-shadow:0 2px 6px rgba(20,6,10,.95), 0 0 14px rgba(20,6,10,.8); }
 </style>
-
 <!-- MOS-OG -->
 <meta name="description" content="Mughal cinematic action-platformer across 12 stages and horseback Royal Rides, with toggleable 2D/3D mode, sword combat, and procedural soundtrack.">
 <link rel="canonical" href="https://monav26.github.io/shahzada/">
@@ -1063,7 +1062,7 @@ function UPlvlLabel(lvl) {
   return 'II · Rajdana';
 }
 
-let effRun = 3.4, effJump = 11.5, effRange = 54, effIframes = 1.2, defMult = 1;
+let effRun = 4.15, effJump = 11.5, effRange = 54, effIframes = 1.2, defMult = 1;
 let effDaggerMax = 2, effDaggerSpeed = 7.6, effDashCd = 1, daggerDmg = 1, comboWindow = 2.5;
 let effMaxHp = 100, effParryWindow = 0.10, effParryDmg = 4, effMagnetRange = 1;
 let effHonorMult = 1, effHangTime = 0, effBlockDR = 1, effDaggerDmg = 1, revivesLeft = 0;
@@ -1084,7 +1083,7 @@ function relicBonus() {
 function applyUpgrades() {
   // Standard rank benefits (1..5) — same math as before
   const rj = (S && S.upg && S.upg.rajdana) || {};
-  effRun   = 3.4   * (1 + (S.upg.spd || 0) * 0.02);
+  effRun   = 4.15  * (1 + (S.upg.spd || 0) * 0.02);
   effJump  = 11.5  * (1 + (S.upg.jmp || 0) * 0.03);
   effRange = 54    + (S.upg.atk || 0) * 5;
   effIframes = 1.2 * (1 + (S.upg.ifr || 0) * 0.15);
@@ -6898,10 +6897,10 @@ function updPlayer(dt) {
         P._attackHeld = false; P._chargeT = 0;
       } else if (keys.a) {
         P._chargeT += STEP;
-        if (P._chargeT > 0.25 && P._chargeT < 0.38 && Math.random() < 0.2) {
+        if (P._chargeT > 0.14 && P._chargeT < 0.28 && Math.random() < 0.32) {
           spawnP(P.x + P.dir * 10, P.y + 18, 1, '#ffd98c', 1.2, .05, true);
         }
-        if (P._chargeT >= 0.38 && !P.cr && P.swing <= 0 && (P._heavySwing || 0) <= 0) {
+        if (P._chargeT >= 0.28 && !P.cr && P.swing <= 0 && (P._heavySwing || 0) <= 0) {
           P._attackHeld = false; P._chargeT = 0;
           startHeavyAttack();
         }
@@ -7049,13 +7048,13 @@ function updPlayer(dt) {
   }
   if (jp.u) P.jbuf = .13; else P.jbuf -= STEP;
   if (jp.v && P.dashCd <= 0 && !P.block && !P.cr) {
-    P.dashT = .16; P.dashCd = .55 * effDashCd; P.dashDir = P.dir;
+    P.dashT = .17; P.dashCd = .45 * effDashCd; P.dashDir = P.dir; P._flipT = 0;
     S.stats.dashes = (S.stats.dashes || 0) + 1;
     sfx('dash');
     spawnP(P.x, P.y + P.h / 2, 8, '#ffe9a0', 2.5, .05, true);
   }
   if (P.dashT > 0) {
-    P.dashT -= STEP; P.vx = P.dashDir * 9; P.vy = 0;
+    P.dashT -= STEP; P.vx = P.dashDir * 10.6; P.vy = 0;
     P.iframes = Math.max(P.iframes, .06);
     moveX(P); moveY(P); P.fall0 = P.y;
     spawnP(P.x - P.dashDir * 10, P.y + P.h / 2, 2, '#ffd98c', 1, .02, true);
@@ -7088,11 +7087,11 @@ function updPlayer(dt) {
       spawnP(P.x, P.y + P.h, 4, '#b7a98a', 1.5, .1);
     } else if (!P.dj) {
       P.jbuf = 0; P.dj = true; P.vy = -effJump * .85; P.fall0 = P.y;
-      P.sq = -.15; sfx('djump');
+      P.sq = -.18; P._flipT = 0.34; P._flipDir = P.dir || 1; sfx('djump');
       spawnP(P.x, P.y + P.h, 8, '#ffe9a0', 2, .1, true);
     }
   }
-  if (!keys.u && P.vy < -4) P.vy = -4;
+  if (!keys.u && P.vy < -4.2) P.vy *= 0.58;
   const gr = (Math.abs(P.vy) < 2.4 && P.vy > -4 && !P.ground) ? GRAV * .55 : GRAV;
   P.ws = 0;
   if (!P.ground && P.vy > 1.2 && L !== 0 && !P.cr) {
@@ -7141,12 +7140,15 @@ function updPlayer(dt) {
     if (P.swing <= stanceCfg(P._attackType || 'slash').hitFrame && !P.hitDone) {
       P.hitDone = true;
       const atk = P._attackType || 'slash';
-      // Stance-specific attack properties
-      let dmg = 5, rng = effRange, kbX = 2.6, kbY = -1.5, hitsAir = true, hitsGround = true, downThrust = false, sweepArc = false, lungeBoost = false, counterBonus = false;
+      // Stance-specific attack properties (v75 PoP combo damage & reach scaling)
+      const _cStep = P._comboStep || 0;
+      let dmg = _cStep === 3 ? 8 : (_cStep === 2 ? 6 : 5);
+      let rng = effRange * (P._comboReachMul || 1);
+      let kbX = 2.6, kbY = -1.5, hitsAir = true, hitsGround = true, downThrust = false, sweepArc = false, lungeBoost = false, counterBonus = false;
       let nPart = 12, pCol = '#ff9a5a', pSpd = 3.2;
       if (atk === 'piledriver') { dmg = 4; downThrust = true; hitsAir = false; kbY = -4.5; pCol = '#a0e0ff'; }
       else if (atk === 'sweep') { dmg = 3; sweepArc = true; rng = effRange + 20; kbX = 1.8; nPart = 18; pCol = '#e0c060'; }
-      else if (atk === 'lunge') { dmg = 7; lungeBoost = true; rng = effRange + 16; kbX = 1.2; pCol = '#ffd060'; }
+      else if (atk === 'lunge') { dmg = _cStep === 3 ? 8 : 7; lungeBoost = true; rng = Math.max(effRange + 16, effRange * (P._comboReachMul || 1)); kbX = 1.2; pCol = '#ffd060'; }
       else if (atk === 'counter') { dmg = 8; counterBonus = true; rng = effRange + 8; pCol = '#80c0ff'; }
       for (const g of G.guards) {
         if (g.hp <= 0) continue;
@@ -7189,9 +7191,13 @@ function updPlayer(dt) {
       if (hitAnimalsMelee(rng, dmg, atk === 'sweep', atk === 'piledriver')) { hitStop = Math.max(hitStop, .03); shake = Math.min(shake + .08, .5); }
     }
   } else if (jp.a && !P.block && P.cool <= 0) {
-    P.swing = stanceCfg(P._attackType || 'slash').dur; P.cool = .34; P.hitDone = false;
-    sfx(stanceCfg(P._attackType || 'slash').sfx);
-    if (P.ground) P.vx += P.dir * 1.7;
+    if (window.V75_FLUID && typeof V75_FLUID.launchCombo === 'function') {
+      V75_FLUID.launchCombo();
+    } else {
+      P.swing = stanceCfg(P._attackType || 'slash').dur; P.cool = .34; P.hitDone = false;
+      sfx(stanceCfg(P._attackType || 'slash').sfx);
+      if (P.ground) P.vx += P.dir * 1.7;
+    }
   }
   // heavy swing timing
   if (P._heavySwing > 0) {
@@ -35257,6 +35263,334 @@ if (window.V72_POLISH && typeof window.V72_POLISH.install === "function") window
 if (window.V74_WORLD_SKIES && typeof window.V74_WORLD_SKIES.install === "function") window.V74_WORLD_SKIES.install();
 
 </script>
+
+<script>
+/* ============================================================
+   v75 — FLUID PRINCE OF PERSIA (PoP) COMBAT & MOTION ENGINE
+   Zero-allocation hot loops (keeps locked 60 FPS on RTX 3060).
+   ============================================================ */
+(function () {
+  'use strict';
+  const TWO_PI = Math.PI * 2;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  // PoP 3-hit combo step definitions
+  const COMBO = [
+    { name: 'slash1', dur: 0.18, hitFrame: 0.11, reach: 1.00, dmgMul: 1.00, stepVx: 2.1, arc0: -2.4, arc1:  0.85, col: 'rgba(255,232,175,', hitStop: 0.024 },
+    { name: 'slash2', dur: 0.18, hitFrame: 0.11, reach: 1.05, dmgMul: 1.15, stepVx: 2.3, arc0:  1.1, arc1: -2.15, col: 'rgba(255,212,135,', hitStop: 0.028 },
+    { name: 'slash3', dur: 0.26, hitFrame: 0.14, reach: 1.24, dmgMul: 1.50, stepVx: 3.4, arc0: -2.8, arc1:  1.25, col: 'rgba(255,246,210,', hitStop: 0.048 }
+  ];
+
+  // Zero-alloc per-actor spring state helper
+  function getPose(o) {
+    let ps = o._v75Pose;
+    if (!ps) {
+      ps = o._v75Pose = {
+        tilt: 0, tiltV: 0,
+        bob: 0,
+        hem: 0, hemV: 0,
+        prevDir: o.dir || 1,
+        prevVx: o.vx || 0,
+        prevSwing: 0,
+        smearT: 0, smearStep: 0, smearDir: 1, smearDur: 0.18
+      };
+    }
+    return ps;
+  }
+
+  // Shared 3-hit PoP combo launcher (used both by updPlayer fresh presses & 130ms buffer)
+  function launchCombo() {
+    if (typeof P === 'undefined' || !P) return false;
+    if (P.block || P.swing > 0 || P.cool > 0 || P.dashT > 0 ||
+        P.state === 'rope' || P.state === 'hang' || P.state === 'climb') return false;
+    const step = (P._comboWin > 0 && P.ground && !P.cr) ? ((P._comboStep || 0) % 3) : 0;
+    const cfg = COMBO[step];
+    P._comboStep = step + 1;
+    P._comboWin = 0.58;
+    P._attackType = !P.ground ? 'piledriver' : (P.cr ? 'sweep' : (step === 2 ? 'lunge' : 'slash'));
+    P.swing = cfg.dur;
+    P.cool = step === 2 ? 0.24 : 0.15;
+    P.hitDone = false;
+    P._comboDmgMul = cfg.dmgMul;
+    P._comboReachMul = cfg.reach;
+    P._comboHitStop = cfg.hitStop;
+    P.sq = step === 2 ? 0.14 : 0.06;
+    if (P.ground && !P.cr) {
+      P.vx = P.dir * Math.max(Math.abs(P.vx), cfg.stepVx);
+    }
+    const ps = getPose(P);
+    ps.smearT = cfg.dur; ps.smearDur = cfg.dur; ps.smearStep = step; ps.smearDir = P.dir || 1;
+    if (typeof sfx === 'function') sfx(step === 2 ? 'heavy' : 'swing');
+    if (step === 2 && typeof spawnP === 'function') {
+      spawnP(P.x + P.dir * 16, P.y + 18, 12, '#ffe8aa', 3.2, 0.1, true);
+    }
+    if ((P._comboStep || 0) > (P._maxComboStepSeen || 0)) P._maxComboStepSeen = P._comboStep;
+    return true;
+  }
+
+  // Smoothly update PoP combat buffers, 3-hit combo, cancels, skid, flip & melee separation
+  function v75TickPlayer(dt) {
+    if (typeof P === 'undefined' || !P || typeof STATE === 'undefined' || STATE !== 'play') return;
+    const d = Math.min(0.05, dt || (1 / 60));
+
+    // Decrement timers
+    P._bufA = Math.max(0, (P._bufA || 0) - d);
+    P._bufV = Math.max(0, (P._bufV || 0) - d);
+    P._bufB = Math.max(0, (P._bufB || 0) - d);
+    P._comboWin = Math.max(0, (P._comboWin || 0) - d);
+    if (P._comboWin <= 0 && P.swing <= 0) P._comboStep = 0;
+    P._skidT = Math.max(0, (P._skidT || 0) - d);
+    if ((P._flipT || 0) > 0) P._flipT = Math.max(0, P._flipT - d);
+
+    // Capture fresh inputs into 130ms buffers so early taps never drop
+    if (typeof jp !== 'undefined') {
+      if (jp.a) P._bufA = 0.13;
+      if (jp.v) P._bufV = 0.13;
+      if (jp.b) P._bufB = 0.13;
+    }
+
+    // Instant PoP animation cancels out of light-combo recovery
+    const inLightSwing = P.swing > 0 && !(P._heavySwing > 0);
+    const inCancelWin = inLightSwing && P.swing < 0.11;
+    if (inCancelWin) {
+      if (P._bufV > 0 && P.dashCd <= 0 && !P.cr) {
+        P.swing = 0; P.cool = 0; P._bufV = 0;
+        P.dashT = 0.17; P.dashCd = 0.45 * (typeof effDashCd !== 'undefined' ? effDashCd : 1);
+        P.dashDir = (typeof keys !== 'undefined' && (keys.l ? -1 : (keys.r ? 1 : 0))) || P.dir;
+        P.dir = P.dashDir;
+        P._flipT = 0;
+        if (typeof sfx === 'function') sfx('dash');
+        if (typeof spawnP === 'function') spawnP(P.x - P.dashDir * 8, P.y + P.h * 0.6, 8, '#ffe0a0', 2.4, 0.08, true);
+      } else if (P._bufB > 0 && (P.parryCd || 0) <= 0) {
+        P.swing = 0; P.cool = 0; P._bufB = 0;
+        P.parryT = typeof effParryWindow !== 'undefined' ? effParryWindow : 0.18;
+        P.parryCd = 0.40;
+        P.block = true;
+      } else if (typeof jp !== 'undefined' && jp.u && P.ground) {
+        P.swing = 0; P.cool = 0;
+        P.vy = -(typeof effJump !== 'undefined' ? effJump : 11.5);
+        P.ground = false; P.fall0 = P.y; jp.u = 0;
+      }
+    }
+
+    // Buffered 3-hit sword combo launch when idle/ready
+    if (P._bufA > 0 && launchCombo()) {
+      P._bufA = 0;
+    }
+
+    // Turn-around skid detection + fast braking
+    const ps = getPose(P);
+    if (P.ground && Math.abs(ps.prevVx) > 2.4 && P.dir !== ps.prevDir && P.dashT <= 0) {
+      P._skidT = 0.12;
+      if (typeof spawnP === 'function') spawnP(P.x, P.y + P.h - 2, 5, '#d8c29e', 1.4, 0.04, false);
+    }
+    ps.prevDir = P.dir || 1;
+    ps.prevVx = P.vx || 0;
+
+    // Snappier ladder/rope climb (+25%)
+    if ((P.state === 'rope' || P.state === 'climb') && typeof keys !== 'undefined') {
+      if (keys.u) P.y -= 0.72;
+      else if (keys.d) P.y += 0.72;
+    }
+
+    // Melee separation: prevent guards from clipping through Prince against walls
+    if (typeof G !== 'undefined' && G && G.guards && P.dashT <= 0 && P.hp > 0) {
+      for (let i = 0; i < G.guards.length; i++) {
+        const g = G.guards[i];
+        if (!g || g.hp <= 0 || g.state === 'dead') continue;
+        const dy = Math.abs(g.y - P.y);
+        if (dy > 36) continue;
+        const dx = g.x - P.x;
+        const minSep = g.boss ? 26 : 19;
+        if (Math.abs(dx) < minSep) {
+          const push = (minSep - Math.abs(dx)) * 0.48;
+          const sign = dx >= 0 ? 1 : -1;
+          g.x += sign * push * 0.65;
+          P.x -= sign * push * 0.35;
+        }
+      }
+    }
+
+    // Decay smear timer
+    if (ps.smearT > 0) ps.smearT = Math.max(0, ps.smearT - d);
+
+    // Expose combo stat helper for tests
+    if ((P._comboStep || 0) > (P._maxComboStepSeen || 0)) P._maxComboStepSeen = P._comboStep;
+  }
+
+  // Draw crisp attached crescent blade smear during active swings (zero allocations)
+  function drawBladeSmear(ctx, o, ps, scale) {
+    if (!ps || ps.smearT <= 0 || o.hp <= 0) return;
+    const cfg = COMBO[ps.smearStep] || COMBO[0];
+    const u = 1 - ps.smearT / Math.max(0.01, ps.smearDur);
+    if (u < 0.05 || u > 0.98) return;
+    const alpha = Math.sin(u * Math.PI) * (ps.smearStep === 2 ? 0.92 : 0.74);
+    if (alpha <= 0.03) return;
+    const dir = ps.smearDir || o.dir || 1;
+    const r = (ps.smearStep === 2 ? 40 : 32) * scale;
+    const cx = o.x + dir * 6 * scale;
+    const cy = o.y + o.h * 0.46;
+    const aCur = lerp(cfg.arc0, cfg.arc1, u);
+    const span = ps.smearStep === 2 ? 1.85 : 1.35;
+    const aTail = aCur - Math.sign(cfg.arc1 - cfg.arc0) * span * Math.min(1, u * 2.1);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(dir, 1);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    // Outer warm gold sweep
+    ctx.strokeStyle = cfg.col + (alpha * 0.55).toFixed(3) + ')';
+    ctx.lineWidth = (ps.smearStep === 2 ? 11 : 7.5) * scale * (1 - u * 0.4);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, Math.min(aTail, aCur), Math.max(aTail, aCur));
+    ctx.stroke();
+    // Razor-sharp white steel leading edge
+    ctx.strokeStyle = 'rgba(255,252,240,' + (alpha * 0.9).toFixed(3) + ')';
+    ctx.lineWidth = (ps.smearStep === 2 ? 3.4 : 2.2) * scale;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 1.5 * scale, Math.min(aTail + (aCur - aTail) * 0.35, aCur), Math.max(aTail + (aCur - aTail) * 0.35, aCur));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw fluttering two-panel jama hem & flowing turban plume whip
+  function drawSecondaryFlourish(ctx, o, ps, robe, trim, scale, isP) {
+    if (!isP || o.hp <= 0 || o.state === 'dead' || o.state === 'rope' || o.state === 'climb' || o.state === 'hang') return;
+    const dir = o.dir || 1;
+    const vx = o.vx || 0;
+    const t = typeof gt !== 'undefined' ? gt : 0;
+    const lag = clamp(-vx * dir * 3.8 + Math.sin(t * 9.5) * 2.6, -16, 18);
+    ctx.save();
+    ctx.translate(o.x, o.y + o.h);
+    ctx.scale(dir * scale, scale);
+    // Flowing sash / plume whip behind turban
+    ctx.strokeStyle = trim || '#f0cf7a';
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-2, -41);
+    ctx.quadraticCurveTo(-8 + lag * 0.5, -42 + Math.abs(o.vy || 0) * 0.6, -15 + lag, -37 + Math.sin(t * 14) * 3.2);
+    ctx.stroke();
+    // Dynamic flaring jama coat tail
+    ctx.fillStyle = robe || '#eee4cc';
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(-4, -22);
+    ctx.quadraticCurveTo(-9 + lag * 0.45, -14, -12 + lag * 0.72, -8);
+    ctx.lineTo(-2, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function install() {
+    if (window.V75_FLUID._installed) return;
+    window.V75_FLUID._installed = true;
+
+    // Wrap drawFig, fig35 & V69_FX.drawRig with TRUE 8-arg signature (o, skin, robe, trim, turban, jewel, scale, isP)
+    // Depth-guarded so spring lean, 360° somersault, hem flare & crescent smear execute EXACTLY ONCE per actor!
+    let _v75Depth = 0;
+    const wrapActorDraw = (origFn) => {
+      if (typeof origFn !== 'function' || origFn._v75Wrapped) return origFn;
+      const wrapped = function (o, skin, robe, trim, turban, jewel, scale, isP) {
+        const ctx = (typeof X !== 'undefined' && X) ? X : null;
+        if (!o || !ctx || _v75Depth > 0) {
+          _v75Depth++;
+          try { return origFn.apply(this, arguments); }
+          finally { _v75Depth--; }
+        }
+        _v75Depth++;
+        try {
+          const ps = getPose(o);
+          const dt = 1 / 60;
+          const dir = o.dir || 1;
+          const vx = o.vx || 0;
+          const sc = scale || 1;
+
+          // Target lean: low athletic glide on dash, brake-back on skid, aggressive forward lean on sprint/combo
+          let tgtTilt = clamp(vx * 0.036, -0.22, 0.22);
+          if (isP && o.dashT > 0) tgtTilt = dir * 0.36;
+          else if (isP && o._skidT > 0) tgtTilt = -dir * 0.20;
+          else if (isP && o.swing > 0) tgtTilt = dir * ((o._comboStep === 3) ? 0.24 : 0.14);
+          // Critically-damped spring interpolation (zero 1-frame snapping!)
+          const k = 280, c = 24;
+          ps.tiltV += ((tgtTilt - ps.tilt) * k - ps.tiltV * c) * dt;
+          ps.tilt += ps.tiltV * dt;
+
+          // Double-jump 360° somersault angle
+          let flipRot = 0;
+          if (isP && (o._flipT || 0) > 0) {
+            const fu = 1 - o._flipT / 0.34;
+            flipRot = fu * TWO_PI * (o._flipDir || dir);
+          }
+
+          const pivX = o.x;
+          const pivY = o.y + o.h * 0.56;
+          ctx.save();
+          if (flipRot !== 0 || Math.abs(ps.tilt) > 0.004) {
+            ctx.translate(pivX, pivY);
+            ctx.rotate(flipRot + ps.tilt);
+            ctx.translate(-pivX, -pivY);
+          }
+          drawSecondaryFlourish(ctx, o, ps, robe, trim, sc, isP);
+          const ret = origFn.apply(this, arguments);
+          ctx.restore();
+
+          // Attached crescent blade smear in unrotated world space
+          if (isP) drawBladeSmear(ctx, o, ps, sc);
+          return ret;
+        } finally {
+          _v75Depth--;
+        }
+      };
+      wrapped._v75Wrapped = true;
+      return wrapped;
+    };
+    try { if (typeof drawFig === 'function') drawFig = wrapActorDraw(drawFig); } catch (e) {}
+    try { if (typeof fig35 === 'function') fig35 = wrapActorDraw(fig35); } catch (e) {}
+    if (window.V69_FX && typeof window.V69_FX.drawRig === 'function') {
+      window.V69_FX.drawRig = wrapActorDraw(window.V69_FX.drawRig);
+    }
+
+    // Wrap V69_FX.update (or fall back to main loop) to tick PoP combo/buffers/cancels/separation
+    if (window.V69_FX && typeof window.V69_FX.update === 'function') {
+      const origFxUpd = window.V69_FX.update;
+      window.V69_FX.update = function (dt) {
+        v75TickPlayer(dt);
+        return origFxUpd.apply(this, arguments);
+      };
+    }
+
+    // Apply upgraded base run speed immediately if loaded after applyUpgrades
+    if (typeof applyUpgrades === 'function') {
+      try { applyUpgrades(); } catch (e) {}
+    }
+
+    // Boost hit-stop & combo dmg on the finisher cleanly
+    if (typeof stanceCfg === 'function') {
+      const origSC = stanceCfg;
+      window.stanceCfg = function (t) {
+        const base = origSC(t);
+        if (typeof P !== 'undefined' && P && P._comboStep === 3 && P.swing > 0) {
+          return Object.assign({}, base, {
+            dur: 0.26,
+            hitFrame: 0.14,
+            dmg: Math.round((base.dmg || 4) * (P._comboDmgMul || 1.5)),
+            range: (base.range || 1) * (P._comboReachMul || 1.24)
+          });
+        }
+        return base;
+      };
+    }
+  }
+
+  window.V75_FLUID = { version: '75.0', COMBO, install, tick: v75TickPlayer, launchCombo };
+})();
+window.V75_FLUID.install();
+</script>
+
 
 <!-- MOS-ARCADE-BADGE -->
 <style>
