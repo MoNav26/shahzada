@@ -8,7 +8,7 @@
 <!-- /MOS-SEC -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Shahzada v72 3D — Open Vistas, Unified Flames &amp; Craft</title>
+<title>Shahzada v74 3D — Real-World Mughal Skies &amp; Stage Select</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230a0e1a'/%3E%3Cpath d='M32 10 L46 28 L40 52 L24 52 L18 28 Z' fill='%23d4af37' opacity='0.92'/%3E%3Cpath d='M32 16 L40 28 L36 46 L28 46 L24 28 Z' fill='%231a2540'/%3E%3Ccircle cx='32' cy='26' r='5' fill='%23f5d76e'/%3E%3C/svg%3E">
 <style>
 /* ============================================================
@@ -33597,6 +33597,1665 @@ if (window.V71_HERO && typeof window.V71_HERO.install === "function") window.V71
 })();
 
 if (window.V72_POLISH && typeof window.V72_POLISH.install === "function") window.V72_POLISH.install();
+</script>
+
+<script>
+/* ==========================================================================
+ * v74_world_skies.js — Shahzada v74 3D Real-World Mughal Skies & Stage Select
+ * Standalone, idempotent drop-in module exposing `window.V74_WORLD_SKIES.install()`.
+ * Built cleanly on top of Shahzada_3D_v72.html (NO V73_ACTORS regression!).
+ *
+ * Includes:
+ *   1. IRL_LOCATIONS[0..11]: Authentic Mughal / South Asian locations, lat/lon,
+ *      physically authentic solar/lunar elevation & azimuth, Rayleigh/Mie sky
+ *      scattering gradient, horizon haze, synced into THEMES, MOOD, w3dBuildHDRI,
+ *      W3D lights/fog, V71_VISTAS (shared 2-program shader!), & intro subtitle.
+ *   2. Stage-Themed Level Select (#ov-select / renderLevelSelect):
+ *      - Cached 320x140 procedural miniature vista preview for every stage 0..11
+ *      - 12-chapter colored card gallery with unique accent border/glow/title,
+ *        location + lat/lon badge, painted preview backdrop, & 6 level buttons
+ *      - Full-bleed crossfading #v74-sel-backdrop matching hovered/active chapter
+ *   3. 4 Clean Cherry-Picked Wins from Round 6 (#77/#78/#79), zero perf cost:
+ *      - Remove S0 dry-gallery crocodile spawn on dry stone
+ *      - Shift S9 spawn-overlapping top-left Deodar pine rightward
+ *      - Hide S2 left-edge diagonal mirror stripes
+ *      - Dismiss "Walk with ← and →." hint once combat begins (swing > 0)
+ * ========================================================================== */
+(function () {
+  'use strict';
+
+  const V74_VERSION = '74.0';
+  const ENV_CACHE_MAX = 4;
+  const EXTRA_OPEN_ARCH_STAGES = new Set([3, 4, 5, 6, 11]);
+
+  // --------------------------------------------------------------------------
+  // 1. REAL-WORLD MUGHAL & SOUTH ASIAN LOCATIONS (0..11)
+  // --------------------------------------------------------------------------
+  // az: normalized horizontal azimuth (0..1 across frame)
+  // el: elevation above horizon (0..1, 0 = horizon, 0.5 = mid-sky, 1 = zenith)
+  const IRL_LOCATIONS = [
+    {
+      stage: 0,
+      place: 'Lahore Fort & Ravi River',
+      lat: '31.59°N', lon: '74.31°E',
+      mood: 'Punjabi saffron-rose dawn',
+      timeLabel: 'Dawn',
+      az: 0.58, el: 0.24, sunSize: 0.085, mie: 0.68, haze: 0.42, night: 0, moon: 0,
+      zenith: '#281d4a', midSky: '#bf5e50', horizon: '#ffbd69', ground: '#4a2b2c',
+      hazeCol: '#f2a462', sunCol: '#ffe29c', shade: '48,18,52', keyRgb: '255,198,120',
+      far: '#442642', mid: '#64382c', fog: '#d99568', fogN: 390, fogF: 1220,
+      dirCol: '#ffd89c', dirI: 2.35, hemiSky: '#ffcba0', hemiGnd: '#4e2d34', hemiI: 1.28, exp: 1.20,
+      accent: '#f5a855', titleCol: '#ffd996', glow: 'rgba(245,168,85,0.48)',
+      stone: '#b98150', stoneDark: '#7a4d2c', icon: 'fort'
+    },
+    {
+      stage: 1,
+      place: 'Shalimar Bagh, Lahore',
+      lat: '31.59°N', lon: '74.38°E',
+      mood: 'Apricot-rose Mughal dusk',
+      timeLabel: 'Dusk',
+      az: 0.26, el: 0.22, sunSize: 0.080, mie: 0.62, haze: 0.40, night: 0, moon: 0,
+      zenith: '#3b244f', midSky: '#c76168', horizon: '#ffb184', ground: '#4f2c34',
+      hazeCol: '#f0967c', sunCol: '#ffd4a0', shade: '52,18,46', keyRgb: '255,168,136',
+      far: '#4d3254', mid: '#7d4b44', fog: '#dc8f7c', fogN: 400, fogF: 1220,
+      dirCol: '#ffc9a0', dirI: 2.15, hemiSky: '#f7b8a8', hemiGnd: '#4c2c38', hemiI: 1.22, exp: 1.20,
+      accent: '#f0877a', titleCol: '#ffd0c4', glow: 'rgba(240,135,122,0.48)',
+      stone: '#d9b589', stoneDark: '#8f694b', icon: 'shalimar'
+    },
+    {
+      stage: 2,
+      place: 'Sheesh Mahal, Amber / Lahore',
+      lat: '26.99°N', lon: '75.85°E',
+      mood: 'Sapphire-indigo crescent twilight',
+      timeLabel: 'Twilight',
+      az: 0.72, el: 0.52, sunSize: 0.056, mie: 0.26, haze: 0.26, night: 1, moon: 2, // 2 = crescent
+      zenith: '#0c1638', midSky: '#21396e', horizon: '#6285ba', ground: '#1a243d',
+      hazeCol: '#5d84bd', sunCol: '#dcebff', shade: '12,20,52', keyRgb: '198,222,255',
+      far: '#14203f', mid: '#2a3c5c', fog: '#6e8db8', fogN: 440, fogF: 1320,
+      dirCol: '#c8e0ff', dirI: 2.05, hemiSky: '#b5d0ff', hemiGnd: '#263452', hemiI: 1.20, exp: 1.26,
+      accent: '#68a4ff', titleCol: '#cfe4ff', glow: 'rgba(104,164,255,0.48)',
+      stone: '#d8d2c5', stoneDark: '#697791', icon: 'mirror'
+    },
+    {
+      stage: 3,
+      place: 'Chand Baori, Abhaneri',
+      lat: '27.01°N', lon: '76.61°E',
+      mood: 'High desert noon into turquoise cistern',
+      timeLabel: 'High Noon',
+      az: 0.50, el: 0.80, sunSize: 0.068, mie: 0.42, haze: 0.34, night: 0, moon: 0,
+      zenith: '#144c54', midSky: '#2b7d7c', horizon: '#9ad8cc', ground: '#112f30',
+      hazeCol: '#69b8ae', sunCol: '#ecfff9', shade: '6,32,36', keyRgb: '172,248,230',
+      far: '#0e282b', mid: '#1c4a47', fog: '#4c8e86', fogN: 390, fogF: 1180,
+      dirCol: '#e4fff6', dirI: 2.40, hemiSky: '#9de6dc', hemiGnd: '#173836', hemiI: 1.26, exp: 1.24,
+      accent: '#3fd1be', titleCol: '#b6fff3', glow: 'rgba(63,209,190,0.46)',
+      stone: '#7f9273', stoneDark: '#3f5444', icon: 'stepwell'
+    },
+    {
+      stage: 4,
+      place: 'Panipat Plain, Haryana',
+      lat: '29.39°N', lon: '76.97°E',
+      mood: 'Starry winter night & ember horizon',
+      timeLabel: 'Midnight',
+      az: 0.52, el: 0.08, sunSize: 0.140, mie: 0.34, haze: 0.40, night: 1, moon: 0,
+      zenith: '#05081a', midSky: '#151c42', horizon: '#8a3e2c', ground: '#1e1010',
+      hazeCol: '#c45b2c', sunCol: '#ff964a', shade: '26,12,30', keyRgb: '255,148,74',
+      far: '#0f132e', mid: '#2c1d2c', fog: '#453548', fogN: 360, fogF: 1100,
+      dirCol: '#ffb87c', dirI: 1.85, hemiSky: '#8fa0d4', hemiGnd: '#42221a', hemiI: 1.05, exp: 1.20,
+      accent: '#ff8a48', titleCol: '#ffc89e', glow: 'rgba(255,138,72,0.48)',
+      stone: '#8a6a48', stoneDark: '#4d3522', icon: 'panipat'
+    },
+    {
+      stage: 5,
+      place: 'Agra Fort (Diwan-i-Khas), Agra',
+      lat: '27.18°N', lon: '78.02°E',
+      mood: 'Silver full-moon Delhi night over marble',
+      timeLabel: 'Full Moon',
+      az: 0.68, el: 0.62, sunSize: 0.072, mie: 0.32, haze: 0.34, night: 1, moon: 1, // 1 = full moon
+      zenith: '#0a102b', midSky: '#1f2b5a', horizon: '#7c8db8', ground: '#1c1d30',
+      hazeCol: '#7f92bd', sunCol: '#f2f6ff', shade: '12,16,46', keyRgb: '204,218,255',
+      far: '#141a38', mid: '#2b3152', fog: '#6676a0', fogN: 420, fogF: 1280,
+      dirCol: '#e4ecff', dirI: 2.20, hemiSky: '#c4d2f7', hemiGnd: '#2b2838', hemiI: 1.24, exp: 1.26,
+      accent: '#b8ccff', titleCol: '#eaf0ff', glow: 'rgba(184,204,255,0.50)',
+      stone: '#ddd3be', stoneDark: '#82433a', icon: 'redfort'
+    },
+    {
+      stage: 6,
+      place: 'Fatehpur Sikri, UP',
+      lat: '27.09°N', lon: '77.66°E',
+      mood: 'Golden-hour sandstone sun through jalis',
+      timeLabel: 'Golden Hour',
+      az: 0.64, el: 0.34, sunSize: 0.090, mie: 0.72, haze: 0.44, night: 0, moon: 0,
+      zenith: '#382c52', midSky: '#b86c36', horizon: '#ffd278', ground: '#4a2b14',
+      hazeCol: '#e8a856', sunCol: '#fff0bd', shade: '42,20,8', keyRgb: '255,216,128',
+      far: '#3c2530', mid: '#6e4222', fog: '#cf954e', fogN: 410, fogF: 1240,
+      dirCol: '#ffe29c', dirI: 2.38, hemiSky: '#ffdf9e', hemiGnd: '#59361a', hemiI: 1.24, exp: 1.22,
+      accent: '#f2c14e', titleCol: '#ffeb9e', glow: 'rgba(242,193,78,0.48)',
+      stone: '#c97848', stoneDark: '#7a3f22', icon: 'fatehpur'
+    },
+    {
+      stage: 7,
+      place: 'Nishat Bagh, Dal Lake, Srinagar',
+      lat: '34.12°N', lon: '74.88°E',
+      mood: 'Kashmiri violet-coral twilight over Zabarwan',
+      timeLabel: 'Twilight',
+      az: 0.32, el: 0.28, sunSize: 0.072, mie: 0.48, haze: 0.36, night: 1, moon: 0,
+      zenith: '#211442', midSky: '#7d3b70', horizon: '#ff968a', ground: '#241834',
+      hazeCol: '#c46c86', sunCol: '#ffcbc0', shade: '30,14,48', keyRgb: '255,190,178',
+      far: '#2a1a42', mid: '#4b2a4f', fog: '#946182', fogN: 420, fogF: 1260,
+      dirCol: '#ffd0c6', dirI: 2.00, hemiSky: '#dba6c6', hemiGnd: '#36213e', hemiI: 1.18, exp: 1.24,
+      accent: '#e07cb8', titleCol: '#ffcef0', glow: 'rgba(224,124,184,0.48)',
+      stone: '#c8a68c', stoneDark: '#694a48', icon: 'dallake'
+    },
+    {
+      stage: 8,
+      place: 'Jaisalmer, Thar Desert',
+      lat: '26.92°N', lon: '70.91°E',
+      mood: 'Blazing Rajasthani midday Mie dust halo',
+      timeLabel: 'Midday',
+      az: 0.62, el: 0.70, sunSize: 0.115, mie: 0.92, haze: 0.56, night: 0, moon: 0,
+      zenith: '#2d62a3', midSky: '#b58e58', horizon: '#ffe092', ground: '#6b431c',
+      hazeCol: '#f2c46c', sunCol: '#fff8d4', shade: '60,30,12', keyRgb: '255,232,172',
+      far: '#6e451b', mid: '#9e6b2e', fog: '#e3b366', fogN: 390, fogF: 1180,
+      dirCol: '#fff0be', dirI: 2.55, hemiSky: '#ffe3a6', hemiGnd: '#7d5022', hemiI: 1.32, exp: 1.18,
+      accent: '#e8b648', titleCol: '#fff0b2', glow: 'rgba(232,182,72,0.50)',
+      stone: '#d9a452', stoneDark: '#8a5c22', icon: 'jaisalmer'
+    },
+    {
+      stage: 9,
+      place: 'Karakoram / Khunjerab Pass',
+      lat: '36.85°N', lon: '75.43°E',
+      mood: 'High-altitude cobalt zenith & glacial cyan',
+      timeLabel: 'Alpine Sun',
+      az: 0.42, el: 0.66, sunSize: 0.068, mie: 0.24, haze: 0.22, night: 0, moon: 0,
+      zenith: '#0f367a', midSky: '#3b82c8', horizon: '#b8f0ff', ground: '#244766',
+      hazeCol: '#9bd8f5', sunCol: '#f8fcff', shade: '14,28,58', keyRgb: '220,242,255',
+      far: '#1d3c5e', mid: '#3a6288', fog: '#a8dcf5', fogN: 580, fogF: 1680,
+      dirCol: '#fffaf0', dirI: 2.68, hemiSky: '#ddf3ff', hemiGnd: '#2c6288', hemiI: 1.56, exp: 1.34,
+      accent: '#56c8ff', titleCol: '#d8f4ff', glow: 'rgba(86,200,255,0.52)',
+      stone: '#9db8cf', stoneDark: '#476885', icon: 'karakoram'
+    },
+    {
+      stage: 10,
+      place: 'Sahyadri Forts, Western Ghats',
+      lat: '18.36°N', lon: '73.76°E',
+      mood: 'Brooding emerald-slate monsoon storm',
+      timeLabel: 'Monsoon',
+      az: 0.54, el: 0.42, sunSize: 0.120, mie: 0.30, haze: 0.54, night: 0, moon: 0,
+      zenith: '#0d2624', midSky: '#244f44', horizon: '#6ca88a', ground: '#11261a',
+      hazeCol: '#4d8268', sunCol: '#c6f0d8', shade: '8,28,18', keyRgb: '184,238,196',
+      far: '#143326', mid: '#234d36', fog: '#487a60', fogN: 370, fogF: 1120,
+      dirCol: '#c8f0d8', dirI: 1.95, hemiSky: '#98ccb0', hemiGnd: '#1e3824', hemiI: 1.24, exp: 1.24,
+      accent: '#42b878', titleCol: '#bcf5d4', glow: 'rgba(66,184,120,0.48)',
+      stone: '#5a825c', stoneDark: '#2a472e', icon: 'sahyadri'
+    },
+    {
+      stage: 11,
+      place: 'Red Fort (Lal Qila), Old Delhi',
+      lat: '28.66°N', lon: '77.24°E',
+      mood: 'Imperial crimson-gold Yamuna sunset',
+      timeLabel: 'Sunset',
+      az: 0.52, el: 0.18, sunSize: 0.105, mie: 0.85, haze: 0.52, night: 0, moon: 0,
+      zenith: '#2c0e24', midSky: '#a82b2e', horizon: '#ff9848', ground: '#381014',
+      hazeCol: '#e85a38', sunCol: '#ffd888', shade: '38,12,22', keyRgb: '255,176,102',
+      far: '#45141c', mid: '#7d2626', fog: '#c44d38', fogN: 400, fogF: 1220,
+      dirCol: '#ffc280', dirI: 2.38, hemiSky: '#ff9e7c', hemiGnd: '#47181c', hemiI: 1.26, exp: 1.22,
+      accent: '#e85842', titleCol: '#ffc4a8', glow: 'rgba(232,88,66,0.52)',
+      stone: '#d87860', stoneDark: '#7a2824', icon: 'agra'
+    }
+  ];
+
+  // --------------------------------------------------------------------------
+  // 2. MODULE STATE & HELPERS
+  // --------------------------------------------------------------------------
+  const state = {
+    installed: false,
+    builtStage: -1,
+    clock: 0,
+    lastMs: 0,
+    envRTs: new Map(),
+    vistaFarMat: null,
+    vistaMidMat: null,
+    previewCache: [], // 12 dataURLs cached once
+    activeSelStage: 0,
+    orig: {},
+    stats: {
+      stage: -1,
+      s0CrocsRemoved: 0,
+      s9PinesShifted: 0,
+      s2StripesHidden: 0,
+      moveHintDismissed: 0,
+      extraArchesPunched: 0,
+      hdriBuilt: 0,
+      previewsPainted: 0
+    }
+  };
+
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  function zeroCanvas(c) { if (c && c.tagName === 'CANVAS') { try { c.width = 0; c.height = 0; } catch (_) {} } }
+  function hexToRgbArr(hex) {
+    const h = String(hex || '#888888').replace('#', '');
+    const n = parseInt(h.length === 3 ? h.replace(/(.)/g, '$1$1') : h, 16) || 0;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function hexToVec3(hex) {
+    const r = hexToRgbArr(hex);
+    return new THREE.Color(r[0] / 255, r[1] / 255, r[2] / 255);
+  }
+  function getLoc(stage) {
+    return IRL_LOCATIONS[clamp(stage | 0, 0, IRL_LOCATIONS.length - 1)] || IRL_LOCATIONS[0];
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. SYNC THEMES[] & MOOD[] TO REAL-WORLD LOCATIONS
+  // --------------------------------------------------------------------------
+  function syncTables() {
+    if (typeof THEMES !== 'undefined' && Array.isArray(THEMES)) {
+      for (let i = 0; i < IRL_LOCATIONS.length && i < THEMES.length; i++) {
+        const L = IRL_LOCATIONS[i];
+        const th = THEMES[i];
+        if (!th) continue;
+        th.a = L.zenith;
+        th.b = L.horizon;
+        th.far = L.far;
+        th.mid = L.mid;
+        th.sun = L.sunCol;
+        th.night = L.night;
+      }
+    }
+    if (typeof MOOD !== 'undefined' && Array.isArray(MOOD)) {
+      for (let i = 0; i < IRL_LOCATIONS.length && i < MOOD.length; i++) {
+        const L = IRL_LOCATIONS[i];
+        const md = MOOD[i];
+        if (!md) continue;
+        md.shade = L.shade;
+        md.kx = L.az;
+        md.ky = L.night && L.moon === 0 ? 1.05 : clamp(0.18 - L.el * 0.34, -0.22, 0.25);
+        md.key = L.keyRgb;
+        md.shaft = (0.5 - L.az) * -0.95;
+        md.glow = L.night ? 0.22 : (L.mie > 0.65 ? 0.24 : 0.19);
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 4. PHYSICALLY AUTHENTIC w3dBuildHDRI(stage) WITH LRU CACHE (MAX 4)
+  // --------------------------------------------------------------------------
+  function buildWorldHDRI(stage) {
+    if (typeof W3D === 'undefined' || !W3D.pmrem || typeof THREE === 'undefined') return null;
+    if (state.envRTs.has(stage)) {
+      const rt = state.envRTs.get(stage);
+      state.envRTs.delete(stage);
+      state.envRTs.set(stage, rt);
+      if (W3D.envCache) W3D.envCache.set(stage, rt.texture);
+      return rt.texture;
+    }
+    while (state.envRTs.size >= ENV_CACHE_MAX) {
+      const oldK = state.envRTs.keys().next().value;
+      const oldRT = state.envRTs.get(oldK);
+      if (oldRT && oldRT.dispose) try { oldRT.dispose(); } catch (_) {}
+      state.envRTs.delete(oldK);
+      if (W3D.envCache) W3D.envCache.delete(oldK);
+    }
+
+    const L = getLoc(stage);
+    const w = 256, h = 128;
+    const can = document.createElement('canvas');
+    can.width = w; can.height = h;
+    const cx = can.getContext('2d');
+
+    const grad = cx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0.00, L.zenith);
+    grad.addColorStop(0.28, L.midSky);
+    grad.addColorStop(0.47, L.horizon);
+    grad.addColorStop(0.53, L.hazeCol);
+    grad.addColorStop(0.64, L.mid);
+    grad.addColorStop(1.00, L.ground);
+    cx.fillStyle = grad;
+    cx.fillRect(0, 0, w, h);
+
+    // Rayleigh/Mie scattering halo + authentic solar/lunar elevation & azimuth + cloud wisps
+    const img = cx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const sRgb = hexToRgbArr(L.sunCol);
+    const hRgb = hexToRgbArr(L.hazeCol);
+    const sx = clamp(L.az, 0.06, 0.94);
+    const sy = clamp(0.46 - L.el * 0.40, 0.05, 0.45);
+    const useNoise = (typeof NOISE !== 'undefined' && typeof NOISE.fbm2 === 'function');
+
+    for (let py = 0; py < h; py++) {
+      const v = py / h;
+      for (let px = 0; px < w; px++) {
+        const u = px / w;
+        const idx = (py * w + px) * 4;
+        if (v < 0.54) {
+          // Horizon haze band (Mie forward scattering near sun azimuth)
+          const hBand = Math.exp(-Math.pow((v - 0.47) * 11.5, 2));
+          const duH = Math.min(Math.abs(u - sx), 1 - Math.abs(u - sx));
+          const mieBand = hBand * L.haze * (0.35 + 0.65 * Math.exp(-duH * duH * 8.0) * L.mie);
+          d[idx]     = Math.min(255, d[idx]     + hRgb[0] * mieBand * 0.42);
+          d[idx + 1] = Math.min(255, d[idx + 1] + hRgb[1] * mieBand * 0.42);
+          d[idx + 2] = Math.min(255, d[idx + 2] + hRgb[2] * mieBand * 0.42);
+
+          // Procedural wispy cirrus/monsoon clouds
+          if (useNoise && v < 0.48) {
+            const cl = NOISE.fbm2(u * 8.0 + stage * 1.7, v * 5.0, 3, 8, 5);
+            const cMask = Math.max(0, (cl - (stage === 10 ? 0.34 : 0.48)) * 2.1) * (1 - Math.abs(v - 0.30) * 2.4);
+            if (cMask > 0) {
+              const tintMul = stage === 10 ? 0.24 : (L.night ? 0.16 : 0.30);
+              d[idx]     = Math.min(255, d[idx]     + sRgb[0] * cMask * tintMul);
+              d[idx + 1] = Math.min(255, d[idx + 1] + sRgb[1] * cMask * tintMul);
+              d[idx + 2] = Math.min(255, d[idx + 2] + sRgb[2] * cMask * tintMul);
+            }
+          }
+
+          // Solar/lunar lobe (sharper for full/crescent moon, wider for Mie dust sun)
+          const du = Math.min(Math.abs(u - sx), 1 - Math.abs(u - sx));
+          const dv = v - sy;
+          const dist = Math.hypot(du * 1.45, dv);
+          const coreSharp = L.moon > 0 ? 95 : (L.mie > 0.7 ? 20 : 42);
+          const haloFall = L.moon > 0 ? 11.0 : (L.mie > 0.7 ? 4.2 : 6.8);
+          const glow = Math.exp(-dist * dist * coreSharp) * (L.moon > 0 ? 0.92 : 1.08)
+                     + Math.exp(-dist * haloFall) * (0.20 + L.mie * 0.28);
+          d[idx]     = Math.min(255, d[idx]     + sRgb[0] * glow);
+          d[idx + 1] = Math.min(255, d[idx + 1] + sRgb[1] * glow);
+          d[idx + 2] = Math.min(255, d[idx + 2] + sRgb[2] * glow);
+        }
+      }
+    }
+    cx.putImageData(img, 0, 0);
+
+    const equ = new THREE.CanvasTexture(can);
+    equ.mapping = THREE.EquirectangularReflectionMapping;
+    equ.colorSpace = THREE.SRGBColorSpace;
+    const rt = W3D.pmrem.fromEquirectangular(equ);
+    equ.dispose();
+    zeroCanvas(can);
+
+    state.envRTs.set(stage, rt);
+    if (W3D.envCache) W3D.envCache.set(stage, rt.texture);
+    state.stats.hdriBuilt++;
+    return rt.texture;
+  }
+
+  function syncSceneLighting(stage) {
+    if (typeof W3D === 'undefined' || !W3D.scene) return;
+    const L = getLoc(stage);
+    const envTex = buildWorldHDRI(stage);
+    if (envTex) W3D.scene.environment = envTex;
+
+    if (W3D.lights) {
+      if (W3D.lights.hemi) {
+        W3D.lights.hemi.color.set(L.hemiSky);
+        W3D.lights.hemi.groundColor.set(L.hemiGnd);
+        W3D.lights.hemi.intensity = L.hemiI;
+      }
+      if (W3D.lights.dir) {
+        W3D.lights.dir.color.set(L.dirCol);
+        W3D.lights.dir.intensity = L.dirI;
+        // Authentic solar/lunar elevation & azimuth for key directional light
+        const dx = (L.az - 0.5) * 420;
+        const dy = 120 + L.el * 280;
+        W3D.lights.dir.position.set(dx, dy, 260);
+      }
+    }
+    if (W3D.r) W3D.r.toneMappingExposure = L.exp;
+    if (W3D.scene.fog) {
+      W3D.scene.fog.color.set(L.fog);
+      W3D.scene.fog.near = L.fogN;
+      W3D.scene.fog.far = L.fogF;
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. UNIFIED 2-PROGRAM REAL-WORLD VISTA SHADERS (ALL 12 STAGES, ZERO CHURN!)
+  // --------------------------------------------------------------------------
+  const V74_VISTA_VERT = `
+    varying vec2 vUv;
+    varying vec2 vScreenUv;
+    void main() {
+      vUv = uv;
+      vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      vScreenUv = (clip.xy / max(0.0001, clip.w)) * 0.5 + 0.5;
+      gl_Position = clip;
+    }
+  `;
+
+  const V74_VISTA_FAR_FRAG = `
+    uniform float uTime;
+    uniform float uCamX;
+    uniform float uStage;
+    uniform float uLightning;
+    uniform vec3 uZenith;
+    uniform vec3 uMidSky;
+    uniform vec3 uHorizon;
+    uniform vec3 uGround;
+    uniform vec3 uHazeCol;
+    uniform vec3 uSunCol;
+    uniform vec2 uSunPos;
+    uniform float uSunSize;
+    uniform float uMieAmt;
+    uniform float uHazeAmt;
+    uniform float uIsNight;
+    uniform float uMoonMode;
+    varying vec2 vUv;
+    varying vec2 vScreenUv;
+
+    float h2(vec2 p) {
+      p = fract(p * vec2(127.1, 311.7));
+      p += dot(p, p + 34.23);
+      return fract(p.x * p.y);
+    }
+    float vn(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), u.x),
+                 mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), u.x), u.y);
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 4; i++) {
+        v += a * vn(p);
+        p = p * 2.03 + vec2(1.7, 9.2);
+        a *= 0.5;
+      }
+      return v;
+    }
+    float ridge1(float x) {
+      float r = 0.0, a = 0.52, f = 1.0;
+      for (int i = 0; i < 5; i++) {
+        float n = 1.0 - abs(sin(x * f + float(i) * 1.9 + vn(vec2(x * f * 0.4, float(i))) * 2.1));
+        r += a * n * n;
+        f *= 2.08;
+        a *= 0.48;
+      }
+      return r;
+    }
+    float stars(vec2 uv, float scale, float thresh) {
+      vec2 g = floor(uv * scale);
+      vec2 f = fract(uv * scale) - 0.5;
+      float r = h2(g);
+      float tw = 0.58 + 0.42 * sin(uTime * (2.0 + r * 3.0) + r * 31.4);
+      return smoothstep(thresh, thresh + 0.004, r) * smoothstep(0.32, 0.0, length(f)) * tw;
+    }
+
+    void main() {
+      vec2 suv = clamp(vScreenUv, 0.0, 1.0);
+      float y = suv.y;
+      float px = suv.x;
+      int st = int(uStage + 0.5);
+
+      // 1. Physically grounded Rayleigh vertical sky gradient
+      float hLine = (st == 0 || st == 11) ? 0.38 : ((st == 9) ? 0.28 : 0.36);
+      float skyY = clamp((y - hLine) / max(0.01, 1.0 - hLine), 0.0, 1.0);
+      vec3 col = mix(uHorizon, uMidSky, smoothstep(0.0, 0.54, skyY));
+      col = mix(col, uZenith, smoothstep(0.42, 1.0, skyY));
+
+      // 2. Mie forward scattering + horizon haze band
+      vec2 aspect = vec2(1.62, 1.0);
+      float sd = length((suv - uSunPos) * aspect);
+      float mieGlow = exp(-sd * (3.6 - uMieAmt * 1.8)) * uMieAmt * 0.72;
+      float hBand = exp(-pow((y - hLine) * 8.5, 2.0)) * uHazeAmt;
+      col += uHazeCol * hBand * 0.44;
+      col += uSunCol * mieGlow * (uIsNight > 0.5 ? 0.45 : 0.78);
+
+      // 3. Stars for night / twilight locations (S2, S4, S5, S7)
+      if (uIsNight > 0.5) {
+        float vis = smoothstep(hLine + 0.06, hLine + 0.34, y);
+        float s1 = stars(vec2(px + uCamX * 0.00004, y), 62.0, 0.935);
+        float s2 = stars(vec2(px + uCamX * 0.00008 + 0.37, y + 0.19), 116.0, 0.952);
+        col += vec3(0.92, 0.96, 1.0) * (s1 * 1.15 + s2 * 0.75) * vis;
+      }
+
+      // 4. Authentic solar / lunar disk (full moon S5, crescent moon S2, solar disks others)
+      if (uMoonMode > 1.5) {
+        // S2 Crescent Moon
+        vec2 mp = (suv - uSunPos) * aspect;
+        float outer = smoothstep(uSunSize, uSunSize * 0.72, length(mp));
+        float cut = smoothstep(uSunSize * 0.86, uSunSize * 0.58, length(mp - vec2(uSunSize * 0.42, uSunSize * 0.24)));
+        float cresc = max(0.0, outer - cut);
+        col += vec3(0.90, 0.95, 1.0) * cresc * 1.35;
+        col += uSunCol * exp(-sd * sd * 14.0) * 0.48;
+      } else if (uMoonMode > 0.5) {
+        // S5 Silver Full Moon (Lal Qila Delhi) with subtle mare shading + corona
+        vec2 mp = (suv - uSunPos) * aspect;
+        float r = length(mp);
+        float disk = smoothstep(uSunSize, uSunSize * 0.84, r);
+        float mare = 0.86 + 0.14 * fbm(mp * 28.0 + vec2(3.1, 1.4));
+        col = mix(col, vec3(0.95, 0.97, 1.0) * mare * 1.18, disk);
+        col += vec3(0.76, 0.86, 1.0) * exp(-sd * sd * 9.5) * 0.72;
+        col += vec3(0.55, 0.68, 0.95) * exp(-sd * 4.2) * 0.34;
+      } else if (st != 4 && st != 10) {
+        // Daylight / dawn / sunset sun disk + aureole
+        col += uSunCol * exp(-sd * sd * (st == 8 ? 5.5 : 8.5)) * (st == 8 ? 1.05 : 0.92);
+        col += vec3(1.0, 0.97, 0.88) * smoothstep(uSunSize, uSunSize * 0.22, sd) * (st == 9 ? 1.25 : 1.10);
+      }
+
+      // 5. Soft procedural clouds (heavy storm clouds on S10 Sahyadri monsoon)
+      float clSpeed = st == 10 ? 0.036 : 0.009;
+      float cl = fbm(vec2(px * (st == 10 ? 4.4 : 5.2) + uCamX * 0.00018 + uTime * clSpeed, y * 4.8 + float(st) * 0.7));
+      float clMask = smoothstep(st == 10 ? 0.34 : 0.48, 0.80, cl) * smoothstep(hLine + 0.04, hLine + 0.26, y) * smoothstep(1.0, 0.72, y);
+      if (st == 10) {
+        col = mix(col, vec3(0.08, 0.24, 0.20), clMask * 0.56);
+        col += vec3(0.84, 0.97, 1.00) * uLightning * (0.45 + 0.95 * clMask) * smoothstep(0.14, 0.88, y);
+      } else {
+        vec3 clCol = mix(uHazeCol, uSunCol, st == 0 || st == 11 ? 0.62 : 0.42);
+        col = mix(col, clCol, clMask * (uIsNight > 0.5 ? 0.24 : 0.46));
+      }
+
+      // 6. Signature far-ground features per IRL location
+      if (st == 0 || st == 11) {
+        // Lahore Ravi (S0) & Agra Yamuna (S11) shimmering river reflections
+        if (y < 0.38) {
+          float ry = (0.38 - y) / 0.38;
+          vec3 wDeep = st == 11 ? vec3(0.18, 0.07, 0.14) : vec3(0.14, 0.16, 0.34);
+          vec3 wLit  = st == 11 ? vec3(1.00, 0.58, 0.26) : vec3(1.00, 0.76, 0.28);
+          float rip = sin(y * 230.0 + uTime * 2.6 + px * 22.0) * 0.5 + 0.5;
+          float rip2 = cos(y * 165.0 - uTime * 1.8 + px * 15.0) * 0.5 + 0.5;
+          float sunPath = exp(-pow((px - uSunPos.x) * (3.6 - ry * 1.8), 2.0));
+          float glint = smoothstep(0.54, 0.96, rip * 0.6 + rip2 * 0.4) * (0.42 + 1.15 * sunPath);
+          col = mix(mix(uHorizon, wLit, 0.4), wDeep, smoothstep(0.0, 0.92, ry));
+          col += wLit * (sunPath * 0.76 + glint * 0.66) * (1.0 - ry * 0.25);
+        }
+      } else if (st == 9) {
+        // Karakoram / Khunjerab Pass towering jagged snow peaks
+        float mx = px * 3.1 + uCamX * 0.00016;
+        float mh = 0.26 + ridge1(mx) * 0.62;
+        if (y < mh) {
+          float slope = (ridge1(mx + 0.022) - ridge1(mx - 0.022)) * 30.0;
+          float lit = smoothstep(-0.22, 0.52, -slope);
+          float snowLine = smoothstep(0.22, 0.50, y / max(0.08, mh));
+          vec3 shadowFace = vec3(0.08, 0.22, 0.44);
+          vec3 midRock    = vec3(0.20, 0.40, 0.64);
+          vec3 sunlitSnow = vec3(0.98, 0.99, 1.00);
+          vec3 mCol = mix(shadowFace, mix(midRock, sunlitSnow, snowLine * 0.9 + 0.1), lit);
+          float rim = smoothstep(0.028, 0.0, mh - y) * 0.85;
+          mCol += vec3(1.0, 0.98, 0.90) * rim;
+          col = mix(mCol, vec3(0.70, 0.88, 1.0), smoothstep(mh, 0.16, y) * 0.28);
+        }
+      } else if (st == 7) {
+        // Srinagar Zabarwan ridge + Dal Lake mirror
+        float zh = 0.36 + ridge1(px * 2.4 + uCamX * 0.00012 + 1.2) * 0.24;
+        if (y < zh && y >= 0.30) {
+          col = mix(vec3(0.20, 0.11, 0.30), vec3(0.56, 0.28, 0.46), smoothstep(zh, 0.30, y));
+          col += vec3(1.0, 0.68, 0.62) * smoothstep(0.02, 0.0, zh - y) * 0.45;
+        } else if (y < 0.30) {
+          float ry = (0.30 - y) / 0.30;
+          col = mix(vec3(0.84, 0.48, 0.54), vec3(0.14, 0.10, 0.28), smoothstep(0.0, 0.9, ry));
+          float glint = smoothstep(0.6, 0.95, sin(y * 200.0 + uTime * 2.0) * 0.5 + 0.5);
+          col += vec3(1.0, 0.72, 0.68) * glint * 0.16 * exp(-pow((px - uSunPos.x) * 3.0, 2.0));
+        }
+      } else if (st == 8) {
+        // Jaisalmer Thar rolling golden sand dunes
+        float d1 = 0.36 + sin(px * 5.0 + uCamX * 0.0002) * 0.075 + fbm(vec2(px * 3.0, 0.8)) * 0.06;
+        if (y < d1) {
+          col = mix(vec3(0.96, 0.70, 0.28), vec3(0.58, 0.32, 0.12), smoothstep(d1, 0.04, y));
+          col += vec3(1.0, 0.90, 0.56) * smoothstep(0.022, 0.0, d1 - y) * 0.52;
+        }
+      } else if (st == 10) {
+        // Sahyadri Western Ghats rain-swept ridges
+        float rh = 0.32 + ridge1(px * 2.8 + uCamX * 0.00018 + 3.4) * 0.38;
+        if (y < rh) {
+          vec3 rCol = mix(vec3(0.03, 0.14, 0.10), vec3(0.10, 0.36, 0.24), smoothstep(0.12, rh, y));
+          float rim = smoothstep(0.032, 0.0, rh - y) * (0.58 + uLightning * 1.15);
+          col = rCol + vec3(0.56, 0.96, 0.82) * rim;
+        }
+      } else if (st == 4) {
+        // Panipat winter ember horizon glow
+        if (y < 0.36) col = mix(vec3(0.28, 0.11, 0.12), uGround, smoothstep(0.36, 0.0, y));
+        float glow = exp(-pow((px - 0.5) * 2.2, 2.0)) * exp(-pow((y - 0.34) * 7.5, 2.0));
+        col += vec3(1.0, 0.48, 0.18) * glow * (0.52 + 0.12 * sin(uTime * 3.1));
+      } else if (st == 2) {
+        // Sheesh Mahal star-vault depth
+        vec2 vp = vec2(0.5 + sin(uCamX * 0.0004) * 0.04, 0.48);
+        float archX = (px - vp.x) * 3.2;
+        float rib = abs(sin((archX * 3.8) / max(0.28, 1.1 - y * 0.7)));
+        col += vec3(0.96, 0.82, 0.46) * smoothstep(0.94, 0.992, rib) * smoothstep(0.32, 0.62, y) * 0.45;
+      } else if (y < hLine) {
+        col = mix(uHazeCol * 0.55, uGround, smoothstep(hLine, 0.0, y));
+      }
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  const V74_VISTA_MID_FRAG = `
+    uniform float uTime;
+    uniform float uCamX;
+    uniform float uStage;
+    uniform float uLightning;
+    uniform vec3 uSunCol;
+    uniform vec3 uHazeCol;
+    varying vec2 vUv;
+    varying vec2 vScreenUv;
+
+    float h2(vec2 p) {
+      p = fract(p * vec2(127.1, 311.7));
+      p += dot(p, p + 34.23);
+      return fract(p.x * p.y);
+    }
+    float vn(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), u.x),
+                 mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), u.x), u.y);
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 4; i++) {
+        v += a * vn(p);
+        p = p * 2.02 + vec2(3.1, 7.4);
+        a *= 0.5;
+      }
+      return v;
+    }
+    float mughalSkyline(float wx, float y, float baseH) {
+      float cell = floor(wx);
+      float lx = fract(wx);
+      float r = h2(vec2(cell, 4.17));
+      float h = baseH + 0.04;
+      float m = step(y, h);
+      float dc = 0.46 + (r - 0.5) * 0.12;
+      float dr = 0.13 + r * 0.05;
+      float dx = (lx - dc) / dr;
+      float dy = (y - (h + 0.068)) / (dr * 1.28);
+      if (dx * dx + dy * dy < 1.0 && y > h) m = 1.0;
+      if (abs(lx - dc) < 0.008 && y > h + dr * 1.15 && y < h + dr * 1.85) m = 1.0;
+      float min1 = abs(lx - (dc - dr - 0.095));
+      float min2 = abs(lx - (dc + dr + 0.095));
+      float minH = h + 0.20 + r * 0.08;
+      if ((min1 < 0.015 || min2 < 0.015) && y < minH) m = 1.0;
+      if ((min1 < 0.025 || min2 < 0.025) && abs(y - minH) < 0.016) m = 1.0;
+      return m;
+    }
+    float tajSilhouette(float px, float y, float baseH) {
+      float cx = px - 0.50;
+      float m = step(y, baseH);
+      // Plinth
+      if (abs(cx) < 0.22 && y < baseH + 0.055) m = 1.0;
+      // Central mausoleum block
+      if (abs(cx) < 0.115 && y < baseH + 0.145) m = 1.0;
+      // Iconic onion dome
+      vec2 dp = vec2(cx / 0.072, (y - (baseH + 0.19)) / 0.095);
+      if (length(dp) < 1.0 && y > baseH + 0.13) m = 1.0;
+      // Finial spire
+      if (abs(cx) < 0.006 && y > baseH + 0.27 && y < baseH + 0.34) m = 1.0;
+      // Side chhatri domes
+      for (int s = -1; s <= 1; s += 2) {
+        float scx = cx - float(s) * 0.082;
+        if (abs(scx) < 0.028 && y < baseH + 0.18) m = 1.0;
+        if (length(vec2(scx / 0.024, (y - (baseH + 0.19)) / 0.026)) < 1.0) m = 1.0;
+        // Outer minarets
+        float mcx = cx - float(s) * 0.205;
+        if (abs(mcx) < 0.011 && y < baseH + 0.255) m = 1.0;
+        if (abs(mcx) < 0.018 && abs(y - (baseH + 0.255)) < 0.010) m = 1.0;
+        // Inner rear minarets
+        float mcx2 = cx - float(s) * 0.148;
+        if (abs(mcx2) < 0.008 && y < baseH + 0.215) m = 1.0;
+      }
+      return m;
+    }
+
+    void main() {
+      vec2 suv = clamp(vScreenUv, 0.0, 1.0);
+      float y = suv.y;
+      float px = suv.x;
+      int st = int(uStage + 0.5);
+      vec3 col = vec3(0.0);
+      float alpha = 0.0;
+
+      if (st == 0) {
+        // Lahore Fort domes & minarets + Ravi riverboats
+        float wx = px * 2.6 + uCamX * 0.00046;
+        float sil = mughalSkyline(wx, y, 0.42);
+        float silUp = mughalSkyline(wx, y + 0.014, 0.42);
+        if (sil > 0.5) {
+          col = mix(vec3(0.72, 0.36, 0.26), vec3(0.20, 0.10, 0.18), smoothstep(0.40, 0.66, y) * 0.80 + 0.20);
+          if (silUp < 0.5) col += uSunCol * 0.68;
+          alpha = 0.96;
+        }
+        float haze = exp(-pow((y - 0.42) * 14.0, 2.0));
+        col = mix(col, uHazeCol, haze * 0.52);
+        alpha = max(alpha, haze * 0.34);
+        for (int i = 0; i < 6; i++) {
+          float fi = float(i);
+          float bx = fract(0.08 + fi * 0.175 + uTime * (0.007 + fi * 0.0018) - uCamX * 0.00038);
+          float by = 0.20 + mod(fi, 3.0) * 0.055;
+          float dx = px - bx, dy = y - by;
+          float hull = smoothstep(0.030, 0.018, abs(dx)) * smoothstep(0.014, 0.004, abs(dy)) * step(-0.007, dy);
+          float sail = step(-0.004, dx) * step(dx, 0.025) * step(0.008, dy) * step(dy, 0.068 - dx * 2.1);
+          float boat = clamp(hull + sail, 0.0, 1.0);
+          if (boat > 0.1) { col = mix(vec3(0.14, 0.07, 0.11), uSunCol, sail * 0.34); alpha = max(alpha, boat * 0.95); }
+        }
+      } else if (st == 11) {
+        // Agra Fort & iconic Taj Mahal silhouette across crimson-gold Yamuna!
+        float tx = px + sin(uCamX * 0.00008) * 0.04;
+        float sil = tajSilhouette(tx, y, 0.38);
+        float silUp = tajSilhouette(tx, y + 0.012, 0.38);
+        if (sil > 0.5) {
+          col = mix(vec3(0.62, 0.20, 0.20), vec3(0.18, 0.06, 0.12), smoothstep(0.38, 0.68, y));
+          if (silUp < 0.5) col += uSunCol * 0.85;
+          alpha = 0.96;
+        }
+        // Misty crimson-gold horizon band
+        float haze = exp(-pow((y - 0.39) * 14.0, 2.0));
+        col = mix(col, uHazeCol, haze * 0.58);
+        alpha = max(alpha, haze * 0.38);
+      } else if (st == 5) {
+        // Red Fort (Lal Qila), Old Delhi marble domes & minarets bathed in silver moonlight
+        float wx = px * 2.5 + uCamX * 0.00042;
+        float sil = mughalSkyline(wx, y, 0.36);
+        float silUp = mughalSkyline(wx, y + 0.014, 0.36);
+        if (sil > 0.5) {
+          col = mix(vec3(0.16, 0.20, 0.38), vec3(0.08, 0.11, 0.24), smoothstep(0.36, 0.64, y));
+          if (silUp < 0.5) col += vec3(0.84, 0.90, 1.0) * 0.72;
+          alpha = 0.94;
+        }
+        float haze = exp(-pow((y - 0.37) * 12.0, 2.0));
+        col = mix(col, uHazeCol, haze * 0.42);
+        alpha = max(alpha, haze * 0.26);
+      } else if (st == 2) {
+        // Sheesh Mahal infinity receding colonnade arches
+        float off = uCamX * 0.0006;
+        vec2 p = vec2(px - 0.5, y - 0.48);
+        for (int i = 0; i < 4; i++) {
+          float fi = float(i), sc = 0.94 - fi * 0.19;
+          float halfW = 0.44 * sc, archTop = 0.38 * sc, archBot = -0.38 * sc;
+          vec2 q = p + vec2(sin(off + fi * 0.7) * 0.016, 0.0);
+          float inX = abs(q.x);
+          float pill = smoothstep(0.036 * sc, 0.007 * sc, abs(inX - halfW)) * step(archBot, q.y) * step(q.y, archTop);
+          float curveY = archTop - (inX * inX) / max(0.04, halfW * 1.4);
+          float archRim = smoothstep(0.026 * sc, 0.005 * sc, abs(q.y - curveY)) * step(inX, halfW + 0.02);
+          float ring = clamp(pill + archRim, 0.0, 1.0);
+          if (ring > 0.01) {
+            col = mix(col, mix(vec3(0.84, 0.92, 1.0), vec3(1.0, 0.84, 0.44), fi * 0.25), ring * (0.86 - fi * 0.14));
+            alpha = max(alpha, ring * (0.80 - fi * 0.12));
+          }
+        }
+      } else if (st == 9) {
+        // Karakoram secondary jagged glacier crags + mist
+        float wx = px * 4.1 + uCamX * 0.00050;
+        float ridge = 0.22 + abs(sin(wx * 2.2 + 0.6)) * 0.24 + fbm(vec2(wx * 1.5, 2.3)) * 0.24;
+        if (y < ridge) {
+          float sl = vn(vec2(wx * 4.2 + 0.14, y * 3.0)) - vn(vec2(wx * 4.2 - 0.14, y * 3.0));
+          col = mix(vec3(0.06, 0.20, 0.38), vec3(0.86, 0.95, 1.00), smoothstep(-0.16, 0.24, sl) * smoothstep(0.16, ridge, y));
+          col += vec3(0.95, 0.98, 1.0) * smoothstep(0.022, 0.0, ridge - y) * 0.80;
+          alpha = 0.92;
+        }
+        float mist = smoothstep(0.46, 0.82, fbm(vec2(px * 4.8 + uTime * 0.08 + uCamX * 0.00035, y * 3.6))) * smoothstep(0.08, 0.56, y) * smoothstep(0.92, 0.40, y) * 0.36;
+        col = mix(col, vec3(0.86, 0.95, 1.0), clamp(mist, 0.0, 0.56));
+        alpha = clamp(alpha + mist * 0.34, 0.0, 0.94);
+      } else if (st == 10) {
+        // Sahyadri monsoon rainforest canopy + lightning mist
+        float wx1 = px * 4.5 + uCamX * 0.00048;
+        float can1 = 0.30 + fbm(vec2(wx1, 1.7)) * 0.24 + sin(wx1 * 20.0) * 0.024;
+        if (y < can1) {
+          col = mix(vec3(0.03, 0.15, 0.09), vec3(0.36, 0.82, 0.52) + vec3(0.62, 0.94, 0.98) * uLightning, smoothstep(0.055, 0.0, can1 - y) * (0.62 + uLightning * 0.95));
+          alpha = 0.94;
+        }
+        float mm = smoothstep(0.48, 0.85, fbm(vec2(px * 6.0 - uTime * 0.065 + uCamX * 0.0005, y * 4.2))) * smoothstep(0.10, 0.62, y) * smoothstep(0.88, 0.30, y);
+        col = mix(col, vec3(0.28, 0.62, 0.44) + vec3(0.38, 0.62, 0.66) * uLightning, mm * 0.46);
+        alpha = clamp(alpha + mm * 0.28, 0.0, 0.94);
+      } else if (st == 1 || st == 7) {
+        // Shalimar / Nishat Bagh cypress silhouettes
+        float wx = px * 4.2 + uCamX * 0.00038;
+        float cell = floor(wx * 2.0), lx = fract(wx * 2.0) - 0.5;
+        float ch = 0.32 + h2(vec2(cell, 9.3)) * 0.24;
+        float w = 0.16 * (1.0 - max(0.0, (y - 0.16) / max(0.1, ch - 0.16)));
+        if (abs(lx) < w && y < ch && y > 0.10) { col = st == 7 ? vec3(0.20, 0.10, 0.20) : vec3(0.18, 0.14, 0.22); alpha = 0.84; }
+      } else if (st == 6) {
+        // Fatehpur Sikri sandstone skyline & jali arches
+        float wx = px * 2.2 + uCamX * 0.00038;
+        float sil = mughalSkyline(wx, y, 0.36);
+        if (sil > 0.5) {
+          col = mix(vec3(0.58, 0.32, 0.16), vec3(0.26, 0.12, 0.08), smoothstep(0.36, 0.60, y));
+          if (mughalSkyline(wx, y + 0.014, 0.36) < 0.5) col += uSunCol * 0.75;
+          alpha = 0.90;
+        }
+      }
+
+      if (alpha < 0.01) discard;
+      gl_FragColor = vec4(col, alpha);
+    }
+  `;
+
+  function applyVistaSky(stage) {
+    if (typeof W3D === 'undefined' || !W3D.scene || typeof THREE === 'undefined') return;
+    const L = getLoc(stage);
+
+    // Rename V71 vista meshes once so V72_POLISH does NOT overwrite/dispose our unified V74 materials!
+    let farMesh = W3D.scene.getObjectByName('v74_vista_far') || W3D.scene.getObjectByName('v71_vista_far');
+    let midMesh = W3D.scene.getObjectByName('v74_vista_mid') || W3D.scene.getObjectByName('v71_vista_mid');
+
+    if (farMesh) {
+      farMesh.name = 'v74_vista_far';
+      if (!state.vistaFarMat) {
+        const oldU = farMesh.material && farMesh.material.uniforms ? farMesh.material.uniforms : {};
+        state.vistaFarMat = new THREE.ShaderMaterial({
+          uniforms: {
+            uTime:      oldU.uTime      || { value: 0 },
+            uCamX:      oldU.uCamX      || { value: 0 },
+            uStage:     oldU.uStage     || { value: stage },
+            uLightning: oldU.uLightning || { value: 0 },
+            uZenith:    { value: hexToVec3(L.zenith) },
+            uMidSky:    { value: hexToVec3(L.midSky) },
+            uHorizon:   { value: hexToVec3(L.horizon) },
+            uGround:    { value: hexToVec3(L.ground) },
+            uHazeCol:   { value: hexToVec3(L.hazeCol) },
+            uSunCol:    { value: hexToVec3(L.sunCol) },
+            uSunPos:    { value: new THREE.Vector2(L.az, clamp(0.36 + L.el * 0.54, 0.32, 0.88)) },
+            uSunSize:   { value: L.sunSize },
+            uMieAmt:    { value: L.mie },
+            uHazeAmt:   { value: L.haze },
+            uIsNight:   { value: L.night },
+            uMoonMode:  { value: L.moon }
+          },
+          vertexShader: V74_VISTA_VERT,
+          fragmentShader: V74_VISTA_FAR_FRAG,
+          depthWrite: false, depthTest: true, fog: false, side: THREE.FrontSide
+        });
+        state.vistaFarMat.customProgramCacheKey = () => 'v74_vista_far';
+      } else {
+        const u = state.vistaFarMat.uniforms;
+        u.uStage.value = stage;
+        u.uZenith.value.copy(hexToVec3(L.zenith));
+        u.uMidSky.value.copy(hexToVec3(L.midSky));
+        u.uHorizon.value.copy(hexToVec3(L.horizon));
+        u.uGround.value.copy(hexToVec3(L.ground));
+        u.uHazeCol.value.copy(hexToVec3(L.hazeCol));
+        u.uSunCol.value.copy(hexToVec3(L.sunCol));
+        u.uSunPos.value.set(L.az, clamp(0.36 + L.el * 0.54, 0.32, 0.88));
+        u.uSunSize.value = L.sunSize;
+        u.uMieAmt.value = L.mie;
+        u.uHazeAmt.value = L.haze;
+        u.uIsNight.value = L.night;
+        u.uMoonMode.value = L.moon;
+      }
+      if (farMesh.material !== state.vistaFarMat) {
+        farMesh.material = state.vistaFarMat;
+      }
+      farMesh.visible = true;
+      farMesh.frustumCulled = false;
+    }
+
+    if (midMesh) {
+      midMesh.name = 'v74_vista_mid';
+      if (!state.vistaMidMat) {
+        const oldU = midMesh.material && midMesh.material.uniforms ? midMesh.material.uniforms : {};
+        state.vistaMidMat = new THREE.ShaderMaterial({
+          uniforms: {
+            uTime:      oldU.uTime      || { value: 0 },
+            uCamX:      oldU.uCamX      || { value: 0 },
+            uStage:     oldU.uStage     || { value: stage },
+            uLightning: oldU.uLightning || { value: 0 },
+            uSunCol:    { value: hexToVec3(L.sunCol) },
+            uHazeCol:   { value: hexToVec3(L.hazeCol) }
+          },
+          vertexShader: V74_VISTA_VERT,
+          fragmentShader: V74_VISTA_MID_FRAG,
+          transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.FrontSide
+        });
+        state.vistaMidMat.customProgramCacheKey = () => 'v74_vista_mid';
+      } else {
+        const u = state.vistaMidMat.uniforms;
+        u.uStage.value = stage;
+        u.uSunCol.value.copy(hexToVec3(L.sunCol));
+        u.uHazeCol.value.copy(hexToVec3(L.hazeCol));
+      }
+      if (midMesh.material !== state.vistaMidMat) {
+        midMesh.material = state.vistaMidMat;
+      }
+      midMesh.visible = true;
+      midMesh.frustumCulled = false;
+    }
+  }
+
+  // Also punch open arches on S3/S4/S5/S6/S11 so Lal Qila moonlit night & Agra Taj sunset pour through!
+  function punchExtraOpenArches(a0, a1) {
+    if (!G || typeof X === 'undefined' || typeof w3dRoofed !== 'function' || typeof w3dSolid !== 'function') return;
+    const stage = G.stage;
+    if (!EXTRA_OPEN_ARCH_STAGES.has(stage)) return;
+    const rows = G.rows, T_ = (typeof T !== 'undefined') ? T : 32;
+    X.save();
+    for (let c = a0 - 1; c <= a1; c++) {
+      if (((c % 5) + 5) % 5 !== 2) continue;
+      let r = 0;
+      while (r < rows) {
+        if (!(w3dRoofed(c, r) && w3dRoofed(c + 1, r))) { r++; continue; }
+        let e = r;
+        while (e + 1 < rows && w3dRoofed(c, e + 1) && w3dRoofed(c + 1, e + 1)) e++;
+        if (e - r + 1 >= 3 && w3dSolid(c, r - 1) && w3dSolid(c, e + 1) && w3dSolid(c + 1, e + 1)) {
+          const x = c * T_ + 12, w = 2 * T_ - 24, y0 = r * T_ + 24, y1 = (e + 1) * T_ - 12;
+          const arch = (ix, iw, iy0, iy1) => {
+            const isp = iy0 + iw * 0.62;
+            X.beginPath();
+            X.moveTo(ix, iy1); X.lineTo(ix, isp);
+            X.quadraticCurveTo(ix, iy0 + iw * 0.12, ix + iw * 0.5, iy0);
+            X.quadraticCurveTo(ix + iw, iy0 + iw * 0.12, ix + iw, isp);
+            X.lineTo(ix + iw, iy1); X.closePath();
+          };
+          arch(x, w, y0, y1);
+          X.globalCompositeOperation = 'destination-out';
+          X.fillStyle = '#000';
+          X.fill();
+          X.globalCompositeOperation = 'source-over';
+          X.strokeStyle = stage === 5 ? 'rgba(200,218,255,0.62)' : (stage === 11 ? 'rgba(255,196,138,0.64)' : 'rgba(220,192,130,0.52)');
+          X.lineWidth = 2.2;
+          arch(x + 0.5, w - 1, y0 + 0.5, y1 - 0.5);
+          X.stroke();
+          state.stats.extraArchesPunched++;
+        }
+        r = e + 1;
+      }
+    }
+    X.restore();
+  }
+
+  // --------------------------------------------------------------------------
+  // 6. 4 CHERRY-PICKED WINS FROM ROUND 6 (ZERO PERF COST)
+  // --------------------------------------------------------------------------
+  function removeS0DryGalleryCrocodiles() {
+    if (!G || G.stage !== 0 || !Array.isArray(G.animals)) return;
+    const T_ = (typeof T !== 'undefined') ? T : 32;
+    for (let i = 0; i < G.animals.length; i++) {
+      const a = G.animals[i];
+      if (!a || a.type !== 'crocodile' || a.hp <= 0) continue;
+      const c = Math.floor(a.x / T_), r = Math.floor((a.y - 2) / T_);
+      const inWater = !!(G.water && a.y >= G.water.y) || (G.g && G.g[r] && G.g[r][c] === 'W');
+      if (!inWater) {
+        a.hp = 0;
+        a._v74Removed = true;
+        state.stats.s0CrocsRemoved++;
+      }
+    }
+  }
+
+  function shiftS9SpawnOverlappingPine() {
+    if (!G || G.stage !== 9) return;
+    const spX = (G.spawn && G.spawn.x != null) ? G.spawn.x : (typeof P !== 'undefined' && P ? P.x : 112);
+    const spY = (G.spawn && G.spawn.y != null) ? G.spawn.y + 52 : (typeof P !== 'undefined' && P ? P.y + 52 : 160);
+    const T_ = (typeof T !== 'undefined') ? T : 32;
+    const shiftIfClose = (item, getX, setX, getY) => {
+      const ix = getX(item), iy = getY(item);
+      if (Math.abs(ix - spX) < 58 && Math.abs(iy - spY) < 54 && !item._v74Shifted) {
+        let nx = ix + 80;
+        if (typeof w3dSolid === 'function' && !w3dSolid(Math.floor(nx / T_), Math.floor((iy + 4) / T_))) {
+          nx = Math.max(T_ * 1.1, ix - 74);
+        }
+        setX(item, nx);
+        item._v74Shifted = true;
+        state.stats.s9PinesShifted++;
+      }
+    };
+    if (Array.isArray(G.veg)) {
+      for (let i = 0; i < G.veg.length; i++) {
+        const v = G.veg[i];
+        if (v && (v.t === 'pine' || v.t === 'deodar' || v.t === '_v71_deodar')) shiftIfClose(v, o => o.x, (o, x) => { o.x = x; }, o => o.y);
+      }
+    }
+    if (Array.isArray(G.props)) {
+      for (let i = 0; i < G.props.length; i++) {
+        const pr = G.props[i];
+        if (pr && pr.fn === 'drawPine') shiftIfClose(pr, o => o.x, (o, x) => { o.x = x; }, o => o.y);
+      }
+    }
+  }
+
+  function hideS2DiagonalMirrorStripes(root) {
+    if (!root || !G || G.stage !== 2) return;
+    const archGrp = root.getObjectByName('v69_mughal_arch');
+    if (!archGrp) return;
+    archGrp.traverse(o => {
+      if (o.isInstancedMesh && o.material && (o.material.metalness || 0) > 0.80 && o.visible) {
+        o.visible = false;
+        state.stats.s2StripesHidden++;
+      }
+    });
+  }
+
+  function dismissMoveHintOnCombat() {
+    if (typeof P === 'undefined' || !P || P.swing <= 0) return;
+    const el = document.getElementById('hint');
+    if (!el || !el.textContent) return;
+    if (el.textContent.indexOf('Walk with') === 0) {
+      el.textContent = '';
+      el.style.opacity = 0;
+      if (typeof hintTimer !== 'undefined') hintTimer = 0;
+      state.stats.moveHintDismissed++;
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 7. REAL-WORLD LOCATION SUBTITLE UNDER STAGE INTRO BANNER
+  // --------------------------------------------------------------------------
+  function drawLocationSubtitle(ctx, bObj, viewW) {
+    if (!bObj || !bObj.t || (bObj.sub && bObj.sub.length) || !G) return;
+    const c = ctx || (typeof X !== 'undefined' ? X : null);
+    if (!c) return;
+    const w = viewW || (typeof W === 'number' ? W : 960);
+    const L = getLoc(G.stage);
+    const bossHudOn = !!(document.getElementById('boss-hud') && document.getElementById('boss-hud').classList.contains('on'));
+    const y = bossHudOn ? 170 : 122;
+    const fade = clamp((bObj.life != null ? bObj.life : 1) * 1.6, 0, 1);
+    const label = L.place + '  ·  ' + L.lat + ', ' + L.lon;
+
+    c.save();
+    c.globalAlpha = fade;
+    c.textAlign = 'center';
+    c.textBaseline = 'alphabetic';
+    c.font = '600 12px Georgia, serif';
+    const tw = c.measureText(label).width;
+    const px = w * 0.5 - tw * 0.5 - 12;
+    const py = y - 13;
+    c.fillStyle = 'rgba(10,12,18,0.72)';
+    c.beginPath();
+    if (c.roundRect) c.roundRect(px, py, tw + 24, 19, 9);
+    else c.rect(px, py, tw + 24, 19);
+    c.fill();
+    c.strokeStyle = L.accent;
+    c.globalAlpha = fade * 0.65;
+    c.lineWidth = 1;
+    c.stroke();
+    c.globalAlpha = fade;
+    c.shadowColor = 'rgba(0,0,0,0.9)';
+    c.shadowBlur = 4;
+    c.fillStyle = L.titleCol;
+    c.fillText(label, w * 0.5, y);
+    c.shadowBlur = 0;
+    c.restore();
+  }
+
+  // --------------------------------------------------------------------------
+  // 8. STAGE-THEMED PROCEDURAL PREVIEWS (320x140 CACHED ONCE PER STAGE)
+  // --------------------------------------------------------------------------
+  function paintStagePreview(stage) {
+    if (state.previewCache[stage]) return state.previewCache[stage];
+    const L = getLoc(stage);
+    const Wp = 320, Hp = 140;
+    const can = document.createElement('canvas');
+    can.width = Wp; can.height = Hp;
+    const cx = can.getContext('2d');
+
+    // Sky gradient
+    const sg = cx.createLinearGradient(0, 0, 0, Hp);
+    sg.addColorStop(0.00, L.zenith);
+    sg.addColorStop(0.46, L.midSky);
+    sg.addColorStop(0.74, L.horizon);
+    sg.addColorStop(1.00, L.ground);
+    cx.fillStyle = sg;
+    cx.fillRect(0, 0, Wp, Hp);
+
+    // Stars for night / twilight
+    if (L.night) {
+      for (let i = 0; i < 42; i++) {
+        const sx = ((i * 73 + stage * 31) % 307) + 6;
+        const sy = ((i * 41 + stage * 19) % 68) + 4;
+        const sr = (i % 5 === 0) ? 1.4 : 0.8;
+        cx.fillStyle = 'rgba(240,248,255,' + (0.35 + (i % 4) * 0.16) + ')';
+        cx.beginPath(); cx.arc(sx, sy, sr, 0, Math.PI * 2); cx.fill();
+      }
+    }
+
+    // Sun / moon glow
+    const lx = L.az * Wp;
+    const ly = clamp(Hp * (0.70 - L.el * 0.56), 18, 92);
+    if (stage !== 4) {
+      const hr = L.mie > 0.65 ? 92 : 66;
+      const mg = cx.createRadialGradient(lx, ly, 4, lx, ly, hr);
+      mg.addColorStop(0, L.sunCol);
+      mg.addColorStop(0.28, L.hazeCol + '88');
+      mg.addColorStop(1, 'rgba(0,0,0,0)');
+      cx.fillStyle = mg;
+      cx.fillRect(0, 0, Wp, Hp);
+
+      if (L.moon === 2) {
+        cx.fillStyle = '#eaf2ff';
+        cx.beginPath(); cx.arc(lx, ly, 11, 0, Math.PI * 2); cx.fill();
+        cx.fillStyle = L.midSky;
+        cx.beginPath(); cx.arc(lx + 5, ly - 3, 9.5, 0, Math.PI * 2); cx.fill();
+      } else if (L.moon === 1) {
+        cx.fillStyle = '#f4f8ff';
+        cx.beginPath(); cx.arc(lx, ly, 14, 0, Math.PI * 2); cx.fill();
+      } else if (stage !== 10) {
+        cx.fillStyle = '#fff8e0';
+        cx.beginPath(); cx.arc(lx, ly, stage === 8 ? 15 : 12, 0, Math.PI * 2); cx.fill();
+      }
+    }
+
+    // Iconic silhouette per stage
+    const drawDome = (dx, baseY, r, hMul) => {
+      cx.beginPath();
+      cx.ellipse(dx, baseY - r * 0.45 * hMul, r, r * 1.1 * hMul, 0, Math.PI, 0);
+      cx.lineTo(dx + r, baseY); cx.lineTo(dx - r, baseY); cx.closePath(); cx.fill();
+      cx.fillRect(dx - 1, baseY - r * 1.85 * hMul, 2, r * 0.4);
+    };
+    const drawMinaret = (mx, baseY, h, w) => {
+      cx.fillRect(mx - w * 0.5, baseY - h, w, h);
+      cx.fillRect(mx - w * 0.85, baseY - h, w * 1.7, 3);
+      cx.beginPath(); cx.arc(mx, baseY - h - 2, w * 0.6, Math.PI, 0); cx.fill();
+    };
+
+    cx.fillStyle = L.far;
+    const hY = 104;
+    if (L.icon === 'fort' || L.icon === 'redfort') {
+      // Water glint
+      const wg = cx.createLinearGradient(0, hY, 0, Hp);
+      wg.addColorStop(0, L.horizon + '99'); wg.addColorStop(1, L.ground);
+      cx.fillStyle = wg; cx.fillRect(0, hY, Wp, Hp - hY);
+      cx.fillStyle = L.icon === 'redfort' ? '#121936' : '#261420';
+      cx.fillRect(0, hY - 14, Wp, 16);
+      drawDome(92, hY - 14, 18, 1.0); drawDome(160, hY - 14, 26, 1.1); drawDome(228, hY - 14, 18, 1.0);
+      drawMinaret(58, hY - 12, 54, 6); drawMinaret(262, hY - 12, 54, 6);
+      cx.fillStyle = L.sunCol + 'aa';
+      for (let i = 0; i < 6; i++) cx.fillRect(lx - 24 + i * 5, hY + 6 + i * 4, 48 - i * 6, 1.5);
+    } else if (L.icon === 'shalimar') {
+      cx.fillStyle = '#2d1a2c'; cx.fillRect(0, hY - 8, Wp, 12);
+      drawDome(160, hY - 8, 22, 0.9);
+      cx.fillRect(118, hY - 24, 84, 18);
+      for (let i = 0; i < 8; i++) {
+        const tx = 20 + i * 40 + (i >= 4 ? 10 : -10);
+        cx.beginPath(); cx.moveTo(tx, hY - 4); cx.quadraticCurveTo(tx - 8, hY - 34, tx, hY - 56);
+        cx.quadraticCurveTo(tx + 8, hY - 34, tx, hY - 4); cx.fill();
+      }
+      cx.fillStyle = L.horizon + '88'; cx.fillRect(110, hY, 100, Hp - hY);
+    } else if (L.icon === 'mirror') {
+      for (let k = 0; k < 4; k++) {
+        const sc = 1 - k * 0.2, bw = 220 * sc, bh = 104 * sc;
+        cx.strokeStyle = k % 2 ? '#e6c268' : '#b8d8ff';
+        cx.lineWidth = 3 - k * 0.4;
+        cx.beginPath();
+        cx.moveTo(160 - bw / 2, Hp - 8);
+        cx.lineTo(160 - bw / 2, Hp - 8 - bh * 0.56);
+        cx.quadraticCurveTo(160, Hp - 8 - bh * 1.15, 160 + bw / 2, Hp - 8 - bh * 0.56);
+        cx.lineTo(160 + bw / 2, Hp - 8);
+        cx.stroke();
+      }
+    } else if (L.icon === 'stepwell') {
+      cx.fillStyle = '#183a39'; cx.fillRect(0, 0, Wp, Hp);
+      const wg = cx.createLinearGradient(0, 26, 0, Hp);
+      wg.addColorStop(0, '#9ae6d8'); wg.addColorStop(0.75, '#195452'); wg.addColorStop(1, '#0b2a2c');
+      cx.fillStyle = wg; cx.fillRect(58, 0, 204, Hp);
+      cx.fillStyle = '#2c544e';
+      for (let r = 0; r < 6; r++) {
+        const y = 20 + r * 18, inset = r * 14;
+        cx.fillRect(0, y, 58 + inset, 8);
+        cx.fillRect(Wp - 58 - inset, y, 58 + inset, 8);
+        for (let t = 0; t < 4; t++) {
+          const sx = 66 + inset + t * 14;
+          cx.beginPath(); cx.moveTo(sx, y); cx.lineTo(sx + 10, y + 10); cx.lineTo(sx, y + 10); cx.fill();
+        }
+      }
+      cx.fillStyle = '#38d8c044'; cx.fillRect(108, 112, 104, 24);
+    } else if (L.icon === 'panipat') {
+      cx.fillStyle = '#181020'; cx.fillRect(0, hY - 6, Wp, Hp - hY + 6);
+      for (const tx of [48, 106, 212, 270]) {
+        cx.fillStyle = '#241828';
+        cx.beginPath(); cx.moveTo(tx - 24, hY); cx.lineTo(tx, hY - 28); cx.lineTo(tx + 24, hY); cx.closePath(); cx.fill();
+        cx.fillRect(tx - 1, hY - 36, 2, 10);
+      }
+      for (const fx of [136, 162, 190]) {
+        const fg = cx.createRadialGradient(fx, hY + 2, 1, fx, hY + 2, 24);
+        fg.addColorStop(0, '#ffd478'); fg.addColorStop(0.4, '#ff6822aa'); fg.addColorStop(1, 'rgba(0,0,0,0)');
+        cx.fillStyle = fg; cx.fillRect(fx - 26, hY - 24, 52, 50);
+      }
+    } else if (L.icon === 'fatehpur') {
+      cx.fillStyle = '#472214'; cx.fillRect(0, hY - 8, Wp, Hp - hY + 8);
+      cx.fillRect(108, 34, 104, 72);
+      cx.fillStyle = L.horizon;
+      cx.beginPath(); cx.moveTo(138, 104); cx.lineTo(138, 66);
+      cx.quadraticCurveTo(160, 42, 182, 66); cx.lineTo(182, 104); cx.closePath(); cx.fill();
+      cx.fillStyle = '#472214';
+      drawDome(126, 36, 10, 0.9); drawDome(160, 34, 13, 1.0); drawDome(194, 36, 10, 0.9);
+    } else if (L.icon === 'dallake') {
+      cx.fillStyle = '#2e183c';
+      cx.beginPath(); cx.moveTo(0, hY - 6);
+      cx.lineTo(54, 60); cx.lineTo(118, 82); cx.lineTo(188, 46); cx.lineTo(256, 74); cx.lineTo(Wp, 56);
+      cx.lineTo(Wp, hY - 4); cx.closePath(); cx.fill();
+      const lg = cx.createLinearGradient(0, hY - 4, 0, Hp);
+      lg.addColorStop(0, '#f2908688'); lg.addColorStop(1, '#1d1230');
+      cx.fillStyle = lg; cx.fillRect(0, hY - 4, Wp, Hp - hY + 4);
+      cx.fillStyle = '#180c24';
+      cx.beginPath(); cx.moveTo(110, 114); cx.quadraticCurveTo(148, 122, 186, 112); cx.lineTo(176, 118); cx.lineTo(120, 118); cx.fill();
+      cx.fillRect(136, 104, 24, 10);
+    } else if (L.icon === 'jaisalmer') {
+      cx.fillStyle = '#b06d24';
+      cx.beginPath(); cx.moveTo(0, 96); cx.quadraticCurveTo(90, 68, 185, 96); cx.quadraticCurveTo(256, 112, Wp, 84); cx.lineTo(Wp, Hp); cx.lineTo(0, Hp); cx.fill();
+      cx.fillStyle = '#6c3f16';
+      cx.fillRect(204, 62, 68, 30);
+      for (let i = 0; i < 6; i++) cx.fillRect(204 + i * 12, 56, 7, 8);
+      cx.fillStyle = '#d48d36';
+      cx.beginPath(); cx.moveTo(0, 114); cx.quadraticCurveTo(120, 90, 240, 116); cx.lineTo(Wp, 106); cx.lineTo(Wp, Hp); cx.lineTo(0, Hp); cx.fill();
+    } else if (L.icon === 'karakoram') {
+      // Jagged sunlit Himalayan massif
+      const pts = [[0,104],[44,58],[76,82],[118,32],[152,70],[194,24],[234,64],[274,42],[320,88]];
+      cx.fillStyle = '#20446e';
+      cx.beginPath(); cx.moveTo(0, Hp);
+      for (const p of pts) cx.lineTo(p[0], p[1]);
+      cx.lineTo(Wp, Hp); cx.closePath(); cx.fill();
+      // Sunlit snow faces
+      cx.fillStyle = '#f2f9ff';
+      for (const [px, py, nx, ny] of [[118,32,140,68],[194,24,218,62],[274,42,296,74]]) {
+        cx.beginPath(); cx.moveTo(px, py); cx.lineTo(nx, ny); cx.lineTo(px + 2, ny - 4); cx.closePath(); cx.fill();
+      }
+      // Snow pines
+      cx.fillStyle = '#122c44';
+      for (const tx of [28, 66, 256, 294]) {
+        cx.beginPath(); cx.moveTo(tx, 76); cx.lineTo(tx - 11, 118); cx.lineTo(tx + 11, 118); cx.closePath(); cx.fill();
+      }
+    } else if (L.icon === 'sahyadri') {
+      cx.fillStyle = '#0e281d';
+      cx.beginPath(); cx.moveTo(0, 88); cx.lineTo(48, 54); cx.lineTo(116, 62); cx.lineTo(148, 86); cx.lineTo(208, 48); cx.lineTo(278, 52); cx.lineTo(Wp, 84); cx.lineTo(Wp, Hp); cx.lineTo(0, Hp); cx.fill();
+      cx.fillRect(216, 36, 46, 16);
+      // Monsoon rain streaks
+      cx.strokeStyle = 'rgba(180,235,212,0.34)'; cx.lineWidth = 1;
+      for (let i = 0; i < 36; i++) {
+        const rx = (i * 19) % Wp, ry = (i * 29) % Hp;
+        cx.beginPath(); cx.moveTo(rx, ry); cx.lineTo(rx - 8, ry + 22); cx.stroke();
+      }
+    } else if (L.icon === 'agra') {
+      // Crimson-gold Yamuna river
+      const wg = cx.createLinearGradient(0, hY - 6, 0, Hp);
+      wg.addColorStop(0, '#ff8e48'); wg.addColorStop(1, '#320c14');
+      cx.fillStyle = wg; cx.fillRect(0, hY - 6, Wp, Hp - hY + 6);
+      // Iconic Taj Mahal silhouette
+      cx.fillStyle = '#240812';
+      cx.fillRect(92, hY - 14, 136, 10);
+      cx.fillRect(128, hY - 38, 64, 24);
+      drawDome(160, hY - 38, 20, 1.12);
+      drawDome(136, hY - 38, 8, 0.9); drawDome(184, hY - 38, 8, 0.9);
+      drawMinaret(100, hY - 14, 52, 5); drawMinaret(220, hY - 14, 52, 5);
+      drawMinaret(118, hY - 14, 42, 4); drawMinaret(202, hY - 14, 42, 4);
+      cx.fillStyle = 'rgba(255,216,120,0.45)';
+      for (let i = 0; i < 6; i++) cx.fillRect(132 + i * 4, hY + 4 + i * 5, 56 - i * 8, 1.6);
+    }
+
+    // Bottom biome stone accent strip
+    const stg = cx.createLinearGradient(0, Hp - 10, 0, Hp);
+    stg.addColorStop(0, L.stone); stg.addColorStop(1, L.stoneDark);
+    cx.fillStyle = stg; cx.fillRect(0, Hp - 9, Wp, 9);
+    cx.fillStyle = L.accent; cx.fillRect(0, Hp - 10, Wp, 1.5);
+
+    const url = can.toDataURL('image/jpeg', 0.88);
+    zeroCanvas(can);
+    state.previewCache[stage] = url;
+    state.stats.previewsPainted++;
+    return url;
+  }
+
+  // --------------------------------------------------------------------------
+  // 9. STAGE-THEMED LEVEL SELECT SCREEN (#ov-select + DYNAMIC BACKDROP)
+  // --------------------------------------------------------------------------
+  function injectLevelSelectStyles() {
+    if (document.getElementById('v74-select-css')) return;
+    const style = document.createElement('style');
+    style.id = 'v74-select-css';
+    style.textContent = `
+      #ov-select { overflow: hidden; }
+      #v74-sel-backdrop {
+        position: absolute; inset: -16px; z-index: 0; pointer-events: none;
+        background-size: cover; background-position: center;
+        filter: blur(8px) saturate(1.18) brightness(0.56);
+        transition: background-image 0.35s ease, opacity 0.35s ease;
+      }
+      #v74-sel-scrim {
+        position: absolute; inset: 0; z-index: 0; pointer-events: none;
+        background: radial-gradient(ellipse at 50% 45%, rgba(12,8,16,0.28) 0%, rgba(8,6,12,0.82) 100%);
+        transition: background 0.35s ease;
+      }
+      #ov-select .panel {
+        position: relative; z-index: 1;
+        width: min(1160px, 96vw) !important; max-width: 1160px !important;
+        max-height: 92vh !important; overflow-y: auto !important;
+        padding: 16px 18px 14px !important;
+        background: rgba(14, 10, 16, 0.72) !important;
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(232, 198, 118, 0.45) !important;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65) !important;
+      }
+      #ov-select .panel h2 { margin: 0 0 2px !important; font-size: 22px !important; letter-spacing: 1.5px; }
+      #ov-select .panel .tx.c.small { margin: 0 0 10px !important; }
+      #ov-select .btnwrap { margin-top: 10px !important; display: flex !important; justify-content: center !important; }
+      #lvl-grid.v74-grid {
+        max-width: none !important; margin: 4px auto 0 !important;
+        display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 9px !important;
+      }
+      @media (max-width: 960px) { #lvl-grid.v74-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+      .v74-ch-card {
+        position: relative; border-radius: 9px; overflow: hidden;
+        min-height: 122px; padding: 9px 10px 8px;
+        display: flex; flex-direction: column; justify-content: space-between;
+        border: 1.5px solid var(--v74-accent, #c9a24a);
+        background-color: #140e16;
+        background-size: cover; background-position: center;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.06);
+        cursor: pointer; transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        text-align: left;
+      }
+      .v74-ch-card::before {
+        content: ''; position: absolute; inset: 0; pointer-events: none;
+        background: linear-gradient(180deg, rgba(10,8,16,0.22) 0%, rgba(10,8,16,0.68) 54%, rgba(8,6,12,0.92) 100%);
+      }
+      .v74-ch-card:hover, .v74-ch-card.active {
+        transform: translateY(-2px);
+        box-shadow: 0 0 18px var(--v74-glow, rgba(245,200,100,0.45)), 0 8px 24px rgba(0,0,0,0.6);
+      }
+      .v74-ch-card.locked { filter: saturate(0.72) brightness(0.84); }
+      .v74-ch-top, .v74-ch-mid, .v74-ch-lvls { position: relative; z-index: 1; }
+      .v74-ch-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 3px; }
+      .v74-ch-num {
+        font: bold 9px/1 Georgia, serif; letter-spacing: 0.5px; padding: 3px 5px; border-radius: 4px;
+        background: rgba(8,8,14,0.78); color: var(--v74-accent); border: 1px solid var(--v74-accent);
+        white-space: nowrap; flex-shrink: 0;
+      }
+      .v74-ch-coord {
+        font: 9.5px/1 monospace; padding: 3px 5px; border-radius: 4px;
+        background: rgba(8,8,14,0.76); color: rgba(240,244,255,0.92); letter-spacing: 0.1px;
+        white-space: nowrap; flex-shrink: 0;
+      }
+      .v74-ch-title {
+        font: bold 13px/1.15 Georgia, serif; color: var(--v74-title, #f5dca0);
+        text-shadow: 0 1px 6px rgba(0,0,0,0.95); margin: 2px 0 1px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .v74-ch-place {
+        font: 10.5px/1.15 Georgia, serif; color: rgba(242,236,228,0.88);
+        text-shadow: 0 1px 4px rgba(0,0,0,0.95);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .v74-ch-lvls {
+        display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 7px;
+      }
+      .v74-ch-lvls .lvl-btn {
+        min-width: 0 !important; padding: 4px 1px !important; border-radius: 4px !important;
+        font-size: 10px !important; line-height: 1.05 !important;
+        border-color: var(--v74-accent) !important;
+        background: rgba(14,12,20,0.82) !important;
+      }
+      .v74-ch-lvls .lvl-btn .lname { font-size: 11px !important; margin-bottom: 1px !important; color: var(--v74-title) !important; }
+      .v74-ch-lvls .lvl-btn .lmeta { font-size: 8.5px !important; letter-spacing: 0 !important; }
+      .v74-ch-lvls .lvl-btn:hover:not(.locked),
+      .v74-ch-lvls .lvl-btn.kfocus:not(.locked) {
+        background: var(--v74-accent) !important; color: #120c10 !important;
+        box-shadow: 0 0 10px var(--v74-glow) !important;
+      }
+      .v74-ch-lvls .lvl-btn:hover:not(.locked) .lname,
+      .v74-ch-lvls .lvl-btn:hover:not(.locked) .lmeta,
+      .v74-ch-lvls .lvl-btn.kfocus:not(.locked) .lname,
+      .v74-ch-lvls .lvl-btn.kfocus:not(.locked) .lmeta { color: #120c10 !important; }
+      .v74-ch-lvls .lvl-btn.locked {
+        background: rgba(18,16,22,0.72) !important; border-style: dashed !important;
+        border-color: rgba(200,200,210,0.28) !important;
+      }
+      .v74-ch-bar {
+        position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px; z-index: 2;
+        background: var(--v74-accent); opacity: 0.9;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function ensureSelectBackdrop() {
+    const ov = document.getElementById('ov-select');
+    if (!ov) return null;
+    let bd = document.getElementById('v74-sel-backdrop');
+    if (!bd) {
+      bd = document.createElement('div');
+      bd.id = 'v74-sel-backdrop';
+      ov.insertBefore(bd, ov.firstChild);
+    }
+    let sc = document.getElementById('v74-sel-scrim');
+    if (!sc) {
+      sc = document.createElement('div');
+      sc.id = 'v74-sel-scrim';
+      ov.insertBefore(sc, bd.nextSibling);
+    }
+    return bd;
+  }
+
+  function updateSelectBackdrop(stage) {
+    const L = getLoc(stage);
+    const bd = ensureSelectBackdrop();
+    if (!bd) return;
+    const url = paintStagePreview(stage);
+    bd.style.backgroundImage = 'url("' + url + '")';
+    const sc = document.getElementById('v74-sel-scrim');
+    if (sc) {
+      sc.style.background = 'radial-gradient(ellipse at 50% 42%, rgba(12,8,16,0.18) 0%, ' + L.glow.replace(/[\d.]+\)$/, '0.26)') + ' 48%, rgba(8,6,12,0.86) 100%)';
+    }
+    state.activeSelStage = stage;
+  }
+
+  function renderV74LevelSelect() {
+    injectLevelSelectStyles();
+    const grid = document.getElementById('lvl-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    grid.classList.add('v74-grid');
+
+    const active = (typeof selStage === 'number') ? clamp(selStage, 0, 11) : 0;
+    updateSelectBackdrop(active);
+
+    const pick = (typeof CAMP_PICK !== 'undefined') ? CAMP_PICK : [0, 2, 4, 6, 8, 9];
+    const save = (typeof S !== 'undefined' && S) ? S : { allun: false, un: 0, best: {}, medals: {} };
+
+    for (let s = 0; s < 12; s++) {
+      const L = getLoc(s);
+      const url = paintStagePreview(s);
+      const chUnlocked = !!(save.allun || s * 10 <= save.un);
+
+      const card = document.createElement('div');
+      card.className = 'v74-ch-card' + (chUnlocked ? '' : ' locked') + (s === active ? ' active' : '');
+      card.dataset.stage = String(s);
+      card.style.setProperty('--v74-accent', L.accent);
+      card.style.setProperty('--v74-title', L.titleCol);
+      card.style.setProperty('--v74-glow', L.glow);
+      card.style.backgroundImage = 'url("' + url + '")';
+
+      const activate = () => {
+        if (typeof selStage !== 'undefined') selStage = s;
+        updateSelectBackdrop(s);
+        grid.querySelectorAll('.v74-ch-card.active').forEach(el => el.classList.remove('active'));
+        card.classList.add('active');
+      };
+      card.addEventListener('mouseenter', activate);
+      card.addEventListener('focusin', activate);
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.lvl-btn')) return;
+        activate();
+      });
+
+      const top = document.createElement('div');
+      top.className = 'v74-ch-top';
+      top.innerHTML = '<span class="v74-ch-num">CH ' + String(s + 1).padStart(2, '0') + ' · ' + L.timeLabel.toUpperCase() + '</span>'
+                    + '<span class="v74-ch-coord">' + L.lat + ', ' + L.lon + '</span>';
+
+      const mid = document.createElement('div');
+      mid.className = 'v74-ch-mid';
+      const stName = (typeof STAGES !== 'undefined' && STAGES[s]) ? STAGES[s] : ('Stage ' + (s + 1));
+      mid.innerHTML = '<div class="v74-ch-title" title="' + stName + '">' + stName + '</div>'
+                    + '<div class="v74-ch-place">' + L.place + '</div>';
+
+      const lvRow = document.createElement('div');
+      lvRow.className = 'v74-ch-lvls';
+      for (let k = 0; k < pick.length; k++) {
+        const l = pick[k];
+        const g = s * 10 + l;
+        const unlocked = !!(save.allun || (typeof campSnap === 'function' ? g <= campSnap(save.un) : g <= save.un));
+        const b = document.createElement('button');
+        b.className = 'lvl-btn' + (unlocked ? '' : ' locked');
+        const m = save.medals && save.medals['c' + g];
+        const med = m && m.clear ? '★' : '';
+        b.innerHTML = '<span class="lname">' + (l === 9 ? '👑' : (k + 1)) + '</span>'
+                    + '<span class="lmeta">' + (unlocked ? (med || (l === 9 ? 'Boss' : 'Play')) : '🔒') + '</span>';
+        b.title = stName + ' — ' + (l === 9 ? 'Boss' : 'Level ' + (k + 1));
+        if (unlocked) {
+          b.onclick = (ev) => {
+            ev.stopPropagation();
+            if (typeof audio === 'function') audio();
+            if (typeof sfx === 'function') sfx('click');
+            if (typeof mode !== 'undefined') mode = 'campaign';
+            if (!save.allun && typeof JOURNEYS !== 'undefined' && typeof rideDone === 'function') {
+              const pendingRide = JOURNEYS.find(j => j.id !== 'dawn' && g >= (j.after + 1) * 10 && save.un >= (j.after + 1) * 10 && !rideDone(j.id));
+              if (pendingRide && typeof showRideStory === 'function') { showRideStory(pendingRide); return; }
+            }
+            if (typeof beginLevel === 'function') beginLevel(g);
+          };
+        }
+        lvRow.appendChild(b);
+      }
+
+      const bar = document.createElement('div');
+      bar.className = 'v74-ch-bar';
+
+      card.appendChild(top);
+      card.appendChild(mid);
+      card.appendChild(lvRow);
+      card.appendChild(bar);
+      grid.appendChild(card);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 10. POST-BUILD & INSTALLER (IDEMPOTENT)
+  // --------------------------------------------------------------------------
+  function postBuildV74() {
+    if (!G) return;
+    const st = G.stage;
+    state.builtStage = st;
+    state.stats.stage = st;
+
+    syncSceneLighting(st);
+    applyVistaSky(st);
+    removeS0DryGalleryCrocodiles();
+    shiftS9SpawnOverlappingPine();
+    if (typeof W3D !== 'undefined' && W3D.root) {
+      hideS2DiagonalMirrorStripes(W3D.root);
+    }
+  }
+
+  function install() {
+    if (state.installed) return API;
+
+    // 1. Sync THEMES & MOOD immediately
+    syncTables();
+
+    // 2. Replace w3dBuildHDRI with real-world solar/lunar + Rayleigh/Mie LRU HDRI
+    if (typeof w3dBuildHDRI === 'function') {
+      state.orig.w3dBuildHDRI = w3dBuildHDRI;
+      w3dBuildHDRI = buildWorldHDRI;
+    }
+    if (typeof W3D !== 'undefined' && W3D.envCache) {
+      W3D.envCache.clear();
+    }
+
+    // 3. Punch open arches on S3/S4/S5/S6/S11 (complementing V72_POLISH's S0/S1/S2/S7/S8/S9/S10)
+    if (typeof w3dPaintWall === 'function') {
+      state.orig.w3dPaintWall = w3dPaintWall;
+      w3dPaintWall = function (a0, a1, th) {
+        const res = state.orig.w3dPaintWall(a0, a1, th);
+        punchExtraOpenArches(a0, a1);
+        return res;
+      };
+    }
+
+    // 4. Hook w3dBuild & w3dDraw cleanly (zero per-frame allocations!)
+    if (typeof w3dBuild === 'function') {
+      state.orig.w3dBuild = w3dBuild;
+      w3dBuild = function () {
+        if (state.orig.w3dBuild) state.orig.w3dBuild();
+        postBuildV74();
+      };
+    }
+    if (typeof w3dDraw === 'function') {
+      state.orig.w3dDraw = w3dDraw;
+      w3dDraw = function (c0, c1, cx, cy) {
+        dismissMoveHintOnCombat();
+        const ok = state.orig.w3dDraw(c0, c1, cx, cy);
+        if (G && state.builtStage !== G.stage) {
+          postBuildV74();
+        } else if (G && G.stage === 2 && W3D && W3D.root && !state.stats.s2StripesHidden) {
+          hideS2DiagonalMirrorStripes(W3D.root);
+        }
+        // Keep shared vista uniforms synced in lockstep with camera & clock
+        if (state.vistaFarMat) {
+          const u = state.vistaFarMat.uniforms;
+          if (typeof gt === 'number') u.uTime.value = gt;
+          u.uCamX.value = cx || 0;
+        }
+        if (state.vistaMidMat) {
+          const u = state.vistaMidMat.uniforms;
+          if (typeof gt === 'number') u.uTime.value = gt;
+          u.uCamX.value = cx || 0;
+        }
+        return ok;
+      };
+    }
+
+    // 5. Real-world location + lat/lon subtitle under stage intro banner
+    if (typeof window !== 'undefined' && window.V69_FX && typeof window.V69_FX.drawBannerText === 'function') {
+      state.orig.drawBannerText = window.V69_FX.drawBannerText;
+      window.V69_FX.drawBannerText = function (ctx, bObj, viewW) {
+        const res = state.orig.drawBannerText(ctx, bObj, viewW);
+        drawLocationSubtitle(ctx, bObj, viewW);
+        return res;
+      };
+    }
+
+    // 6. Stage-themed Level Select screen (#ov-select / renderLevelSelect)
+    injectLevelSelectStyles();
+    if (typeof renderLevelSelect === 'function') {
+      state.orig.renderLevelSelect = renderLevelSelect;
+      renderLevelSelect = renderV74LevelSelect;
+    }
+
+    // Apply immediately if a stage is already active
+    if (typeof W3D !== 'undefined' && W3D.root && G) {
+      postBuildV74();
+      W3D.key = '';
+    }
+
+    state.installed = true;
+    return API;
+  }
+
+  function dispose() {
+    for (const rt of state.envRTs.values()) {
+      if (rt && rt.dispose) try { rt.dispose(); } catch (_) {}
+    }
+    state.envRTs.clear();
+    if (state.vistaFarMat) { try { state.vistaFarMat.dispose(); } catch (_) {} state.vistaFarMat = null; }
+    if (state.vistaMidMat) { try { state.vistaMidMat.dispose(); } catch (_) {} state.vistaMidMat = null; }
+  }
+
+  const API = {
+    version: V74_VERSION,
+    IRL_LOCATIONS,
+    install,
+    rebuild: postBuildV74,
+    paintStagePreview,
+    renderLevelSelect: renderV74LevelSelect,
+    updateSelectBackdrop,
+    dispose,
+    stats: () => ({
+      installed: state.installed,
+      builtStage: state.builtStage,
+      v74: Object.assign({}, state.stats),
+      renderer: (typeof W3D !== 'undefined' && W3D.r && W3D.r.info) ? {
+        calls: W3D.r.info.render.calls,
+        tris: W3D.r.info.render.triangles,
+        textures: W3D.r.info.memory.textures,
+        geometries: W3D.r.info.memory.geometries,
+        programs: W3D.r.info.programs ? W3D.r.info.programs.length : -1
+      } : null
+    })
+  };
+
+  if (typeof window !== 'undefined') window.V74_WORLD_SKIES = API;
+  if (typeof globalThis !== 'undefined') globalThis.V74_WORLD_SKIES = API;
+})();
+
+if (window.V74_WORLD_SKIES && typeof window.V74_WORLD_SKIES.install === "function") window.V74_WORLD_SKIES.install();
+
 </script>
 
 <!-- MOS-ARCADE-BADGE -->
