@@ -8,7 +8,7 @@
 <!-- /MOS-SEC -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Shahzada v75 3D — Fluid PoP Combat &amp; Motion</title>
+<title>Shahzada v76 3D — Weathered Mughal PBR &amp; Surface Realism</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230a0e1a'/%3E%3Cpath d='M32 10 L46 28 L40 52 L24 52 L18 28 Z' fill='%23d4af37' opacity='0.92'/%3E%3Cpath d='M32 16 L40 28 L36 46 L28 46 L24 28 Z' fill='%231a2540'/%3E%3Ccircle cx='32' cy='26' r='5' fill='%23f5d76e'/%3E%3C/svg%3E">
 <style>
 /* ============================================================
@@ -16920,7 +16920,7 @@ function w3dShadows() {
   }
 
   // Build Three.js PBR textures from a heightfield Float32Array + albedo/roughness buffers
-  function buildMapsFromField(size, rgbData, heightData, roughData, aoData, normalStrength) {
+  function buildMapsFromField(size, rgbData, heightData, roughData, aoData, normalStrength, metalData) {
     const aCan = document.createElement('canvas'); aCan.width = size; aCan.height = size;
     const nCan = document.createElement('canvas'); nCan.width = size; nCan.height = size;
     const rCan = document.createElement('canvas'); rCan.width = size; rCan.height = size;
@@ -16990,19 +16990,36 @@ function w3dShadows() {
       return t;
     };
 
+    const canvases = [aCan, nCan, rCan, oCan];
+    let metalnessMap = null;
+    if (metalData) {
+      const mCan = document.createElement('canvas'); mCan.width = size; mCan.height = size;
+      const mCtx = mCan.getContext('2d');
+      const mImg = mCtx.createImageData(size, size);
+      const md = mImg.data;
+      for (let i = 0; i < size * size; i++) {
+        const mv = Math.max(0, Math.min(255, Math.round(metalData[i] * 255)));
+        const p = i * 4;
+        md[p] = md[p + 1] = md[p + 2] = mv; md[p + 3] = 255;
+      }
+      mCtx.putImageData(mImg, 0, 0);
+      metalnessMap = wrapTex(mCan, false);
+      canvases.push(mCan);
+    }
     const set = {
       map: wrapTex(aCan, true),
       normalMap: wrapTex(nCan, false),
       roughnessMap: wrapTex(rCan, false),
       aoMap: wrapTex(oCan, false),
-      _canvases: [aCan, nCan, rCan, oCan]
+      metalnessMap,
+      _canvases: canvases
     };
     return set;
   }
 
   function disposeTexSet(set) {
     if (!set) return;
-    for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap']) {
+    for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'metalnessMap']) {
       if (set[k]) {
         if (set[k].image && set[k].image.tagName === 'CANVAS') zeroCanvas(set[k].image);
         set[k].dispose();
@@ -17023,6 +17040,8 @@ function w3dShadows() {
     const ht = new Float32Array(sz * sz);
     const rgh = new Float32Array(sz * sz);
     const ao = new Float32Array(sz * sz);
+    const _useMetalF = (stage === 2 || stage === 4 || stage === 6 || stage === 11);
+    const mtl = _useMetalF ? new Float32Array(sz * sz) : null;
 
     const cBase = hexRgb(ms.base), cAlt = hexRgb(ms.alt), cHi = hexRgb(ms.hi), cMort = hexRgb(ms.mortar);
     const cMoss = ms.moss ? hexRgb(ms.moss) : [68, 108, 52];
@@ -17059,7 +17078,7 @@ function w3dShadows() {
         const micro = pFbm(u, v, 16, 2, seed + 17);
         const fine = pNoise(u, v, 64, seed + 29);
 
-        let cr = bR, cg = bG, cb = bB, h = 0.65, r = rMin + (rMax - rMin) * 0.5, a = 1.0;
+        let cr = bR, cg = bG, cb = bB, h = 0.65, r = rMin + (rMax - rMin) * 0.5, a = 1.0, mv = _useMetalF ? 0.02 : 0.0;
 
         if (isIce) {
           pWorley(u, v, 5, seed + 5);
@@ -17103,8 +17122,9 @@ function w3dShadows() {
           if (inlayMask > 0.05 || diamondMask > 0.05) {
             const gAmt = Math.min(1, (inlayMask > diamondMask ? inlayMask : diamondMask) * 1.4);
             cr += (gR - cr) * gAmt; cg += (gG - cg) * gAmt; cb += (gB - cb) * gAmt;
-            r = rMin + (0.22 - rMin) * gAmt;
+            r = rMin + (0.20 - rMin) * gAmt;
             h = 0.78 + gAmt * 0.04;
+            if (mtl) mv = Math.max(mv, gAmt * 0.90 * (0.62 + macro * 0.38));
           } else {
             r = rMin + (rMax - rMin) * clamp01(vein * 0.45 + micro * 0.25 + (macro - 0.5) * 0.2);
             h = 0.78 + (tileTone - 0.5) * 0.04 + micro * 0.03 - vein * 0.04;
@@ -17130,10 +17150,14 @@ function w3dShadows() {
           t = clamp01((1 - (grain * 0.5 + 0.5)) * 0.30);
           cr += (48 - cr) * t; cg += (30 - cg) * t; cb += (18 - cb) * t;
           const nail = (Math.min(Math.abs(cu - 0.04), Math.abs(cu - 0.96)) < 0.012 && Math.min(Math.abs(rv - 0.24), Math.abs(rv - 0.76)) < 0.048) ? 1 : 0;
-          if (nail) { cr = 52; cg = 46; cb = 44; }
+          if (nail) { cr = 68; cg = 58; cb = 52; if (mtl) mv = 0.82; }
+          else if (mtl) {
+            const _rustNear = (Math.min(Math.abs(cu - 0.04), Math.abs(cu - 0.96)) < 0.032 && Math.min(Math.abs(rv - 0.24), Math.abs(rv - 0.76)) < 0.09) ? 1 : 0;
+            if (_rustNear) { cr += (120 - cr) * 0.35; cg += (58 - cg) * 0.35; cb += (32 - cb) * 0.35; mv = 0.18; }
+          }
           h = 0.66 + grain * 0.08 + (plankTint - 0.5) * 0.08 - seam * 0.42 + nail * 0.08;
           r = rMin + (rMax - rMin) * clamp01(0.42 + seam * 0.45 + (1 - grain) * 0.12);
-          if (nail) r = 0.40;
+          if (nail) r = 0.36;
           a = 1.0 - seam * 0.42;
         } else if (isSand) {
           const ripple = Math.sin((v * 14 + macro * 3.2) * 6.283185) * 0.5 + 0.5;
@@ -17176,6 +17200,10 @@ function w3dShadows() {
           cr += (hR - cr) * t; cg += (hG - cg) * t; cb += (hB - cb) * t;
           if (isRed && row === 0 && rv > 0.18 && rv < 0.32) {
             cr += (mR - cr) * 0.85; cg += (mG - cg) * 0.85; cb += (mB - cb) * 0.85;
+            if (mtl && rv > 0.23 && rv < 0.27) {
+              cr += (gR - cr) * 0.72; cg += (gG - cg) * 0.72; cb += (gB - cb) * 0.72;
+              r = 0.24; mv = 0.86;
+            }
           }
           if (petalAmt && fine > 0.94 && mort < 0.4) {
             cr += (pR - cr) * 0.72; cg += (pG - cg) * 0.72; cb += (pB - cb) * 0.72;
@@ -17194,13 +17222,100 @@ function w3dShadows() {
           a = 1.0 - mort * 0.40;
         }
 
+        // v76: zero-alloc surface weathering (fracture cracks, worn polish, spalled pitting, patina, mica sparkle)
+        const _wCrackR = pRidge(u, v, isMarble ? 3 : 5, 2, seed + 111);
+        const _wCrack = _wCrackR > 0.885 ? clamp01((_wCrackR - 0.885) * 9.5) : 0;
+        const _wWear = clamp01((macro - 0.36) * 1.9) * (1 - _wCrack);
+        const _wPit = fine < 0.085 ? (0.085 - fine) * 9.2 : 0;
+        const _wGrime = clamp01((1 - h) * 1.85 + (micro - 0.56) * 0.65);
+
+        if (isIce) {
+          const _scour = pNoise(u * 0.5, v * 4, 16, seed + 141);
+          if (_wCrack > 0.02) {
+            const _t = _wCrack * 0.68;
+            cr += (210 - cr) * _t; cg += (238 - cg) * _t; cb += (255 - cb) * _t;
+            h -= _wCrack * 0.24; r += (0.58 - r) * _t; a *= 1 - _wCrack * 0.18;
+          }
+          if (_scour > 0.62) {
+            const _st = (_scour - 0.62) * 0.9;
+            r = Math.min(0.66, r + _st * 0.28);
+            cr += (245 - cr) * _st * 0.28; cg += (252 - cg) * _st * 0.28; cb += (255 - cb) * _st * 0.28;
+          }
+        } else if (isMarble) {
+          const _scratch = Math.abs(Math.sin((u * 19 + v * 7 + micro * 2.2) * 6.283185));
+          const _scMask = (_scratch > 0.992) ? 0.32 : 0;
+          if (_wCrack > 0.02) {
+            const _t = _wCrack * 0.52;
+            cr += (mR * 0.72 - cr) * _t; cg += (mG * 0.68 - cg) * _t; cb += (mB * 0.64 - cb) * _t;
+            h -= _wCrack * 0.14; r += (0.82 - r) * _t; a *= 1 - _wCrack * 0.20;
+            if (mtl) mv *= (1 - _wCrack * 0.65);
+          }
+          if (_wGrime > 0.25 && stage !== 2) {
+            const _gt = Math.min(0.22, (_wGrime - 0.25) * 0.24);
+            cr += (138 - cr) * _gt; cg += (120 - cg) * _gt; cb += (96 - cb) * _gt;
+            r = Math.min(0.76, r + _gt * 0.45);
+          }
+          r = r - _wWear * 0.08 + _scMask * 0.28;
+        } else if (isTimber) {
+          if (_wCrack > 0.02) {
+            const _t = _wCrack * 0.72;
+            cr *= 1 - _t * 0.48; cg *= 1 - _t * 0.52; cb *= 1 - _t * 0.56;
+            h -= _wCrack * 0.22; r = Math.min(0.95, r + _t * 0.25); a *= 1 - _wCrack * 0.28;
+          }
+          if (_wPit > 0.08) {
+            cr *= 1 - _wPit * 0.18; cg *= 1 - _wPit * 0.20; cb *= 1 - _wPit * 0.22;
+            h -= _wPit * 0.09; r = Math.min(0.96, r + _wPit * 0.16);
+          }
+        } else {
+          if (_wCrack > 0.02) {
+            const _t = _wCrack * 0.78;
+            cr += (mR * 0.56 - cr) * _t; cg += (mG * 0.54 - cg) * _t; cb += (mB * 0.52 - cb) * _t;
+            h -= _wCrack * 0.28; r += (0.94 - r) * _t; a *= 1 - _wCrack * 0.32;
+          }
+          if (_wPit > 0.05) {
+            const _pt = Math.min(0.65, _wPit * 0.52);
+            cr *= 1 - _pt * 0.28; cg *= 1 - _pt * 0.29; cb *= 1 - _pt * 0.30;
+            h -= _pt * 0.14; r += (0.95 - r) * _pt * 0.6; a *= 1 - _pt * 0.18;
+          }
+          if (fine > 0.945 && !isSand) {
+            cr += (218 - cr) * 0.22; cg += (208 - cg) * 0.22; cb += (192 - cb) * 0.22;
+            r = Math.min(0.96, r + 0.16);
+          }
+          if (isSand) {
+            const _abr = pNoise(u * 0.25, v * 5, 16, seed + 173);
+            if (_abr > 0.62) {
+              cr += (hR - cr) * 0.18; cg += (hG - cg) * 0.18; cb += (hB - cb) * 0.16;
+            }
+            r = Math.max(0.76, Math.min(0.97, r + 0.08));
+          } else {
+            const _isHighStone = h > 0.67 && _wGrime < 0.34;
+            if (_isHighStone) {
+              const _polish = _wWear * (stage === 3 || stage === 10 ? 0.55 : 0.36);
+              r = Math.max(rMin * 0.85, r - _polish * (r - rMin));
+              cr *= 1 + _polish * 0.05; cg *= 1 + _polish * 0.05; cb *= 1 + _polish * 0.04;
+            } else {
+              r = Math.min(0.96, r + _wGrime * 0.24);
+              const _d = 1 - Math.min(0.16, _wGrime * 0.14);
+              cr *= _d; cg *= _d * 0.99; cb *= _d * 0.97;
+            }
+          }
+        }
+
+        // Micro-crystalline quartz / mica mineral sparkles on sandstone/marble/granite stages
+        if (fine > 0.993 && (stage === 0 || stage === 2 || stage === 5 || stage === 6 || stage === 8 || stage === 11)) {
+          const _gl = stage === 2 || stage === 5 ? 0.38 : 0.28;
+          cr += (255 - cr) * _gl; cg += (248 - cg) * _gl; cb += (232 - cb) * _gl;
+          r = 0.06 + (fine - 0.993) * 4.0;
+        }
+
         rgb[p] = cr; rgb[p + 1] = cg; rgb[p + 2] = cb; rgb[p + 3] = 255;
         ht[i] = clamp01(h);
         rgh[i] = clamp01(r);
         ao[i] = clamp01(a);
+        if (mtl) mtl[i] = clamp01(mv);
       }
     }
-    return buildMapsFromField(sz, rgb, ht, rgh, ao, isIce ? 4.2 : 5.4);
+    return buildMapsFromField(sz, rgb, ht, rgh, ao, isIce ? 4.4 : 6.0, mtl);
   }
 
   // Synthesize seamless 512x512 VERTICAL WALL / ASHLAR PBR texture set (zero per-pixel allocations!)
@@ -17211,6 +17326,8 @@ function w3dShadows() {
     const ht = new Float32Array(sz * sz);
     const rgh = new Float32Array(sz * sz);
     const ao = new Float32Array(sz * sz);
+    const _useMetalW = (stage === 2 || stage === 4 || stage === 6 || stage === 11);
+    const mtl = _useMetalW ? new Float32Array(sz * sz) : null;
 
     const cBase = hexRgb(ms.base), cAlt = hexRgb(ms.alt), cHi = hexRgb(ms.hi), cMort = hexRgb(ms.mortar);
     const cMoss = ms.moss ? hexRgb(ms.moss) : [68, 108, 52];
@@ -17241,7 +17358,7 @@ function w3dShadows() {
         const micro = pFbm(u, v, 16, 2, seed + 19);
         const streak = pNoise(u, v * 0.25, 16, seed + 67);
 
-        let cr = bR, cg = bG, cb = bB, h = 0.65, r = rMin + (rMax - rMin) * 0.55, a = 1.0;
+        let cr = bR, cg = bG, cb = bB, h = 0.65, r = rMin + (rMax - rMin) * 0.55, a = 1.0, mv = _useMetalW ? 0.02 : 0.0;
 
         if (isTimber) {
           const cu = u * 8, cIdx = cu | 0, fu = cu - cIdx;
@@ -17284,9 +17401,10 @@ function w3dShadows() {
           cr += (mR - cr) * t; cg += (mG - cg) * t; cb += (mB - cb) * t;
           const band = (v > 0.22 && v < 0.27) || (v > 0.72 && v < 0.76);
           if (band) {
-            t = goldAmt ? 0.72 : 0.35;
+            t = goldAmt ? 0.78 : 0.35;
             cr += (gR - cr) * t; cg += (gG - cg) * t; cb += (gB - cb) * t;
             h = 0.84;
+            if (mtl && goldAmt) mv = 0.86 * (0.68 + macro * 0.32);
           } else {
             h = 0.74 + (bt - 0.5) * 0.04 + micro * 0.04 - mort * 0.26 - vein * 0.04;
           }
@@ -17321,13 +17439,92 @@ function w3dShadows() {
           a = 1.0 - mort * 0.38 - sootBand * 0.14;
         }
 
+        // v76: vertical seepage, spalled plaster edges, mortar fractures, efflorescence, iron straps & mica glint
+        const _fineW = pNoise(u, v, 64, seed + 137);
+        const _spallM = pFbm(u, v, 8, 2, seed + 193);
+        const _crackR = pRidge(u, v, isMarble ? 3 : 4, 2, seed + 223);
+        const _crackW = _crackR > 0.89 ? clamp01((_crackR - 0.89) * 9.5) : 0;
+        const _runoff = clamp01((streak - 0.50) * 2.4) * clamp01(1.15 - v * 0.85);
+        const _dampBase = clamp01((v - 0.72) * 3.5);
+
+        if (isTimber && mtl && ((v > 0.20 && v < 0.235) || (v > 0.74 && v < 0.775))) {
+          // Forged iron strap bands holding timber palisade walls
+          cr = 58; cg = 50; cb = 46; r = 0.42; h = 0.82; mv = 0.82;
+        }
+        if (stage === 11 && mtl && v > 0.145 && v < 0.185 && micro > 0.42) {
+          cr += (gR - cr) * 0.65; cg += (gG - cg) * 0.65; cb += (gB - cb) * 0.65;
+          r = 0.26; mv = 0.84;
+        }
+
+        if (!isIce && !isMarble) {
+          const _runAmt = (0.12 + wetAmt * 0.34) * _runoff;
+          if (_runAmt > 0.01) {
+            cr *= 1 - _runAmt * 0.42; cg *= 1 - _runAmt * 0.40; cb *= 1 - _runAmt * 0.38;
+            r = Math.max(0.24, r - _runAmt * 0.28);
+            a *= 1 - _runAmt * 0.16;
+          }
+          if (_spallM > 0.67 && !isTimber) {
+            const _sp = clamp01((_spallM - 0.67) * 5.0);
+            const _edge = _sp > 0.05 && _sp < 0.28 ? 1 : 0;
+            if (_edge) {
+              cr += (hR - cr) * 0.25; cg += (hG - cg) * 0.24; cb += (hB - cb) * 0.22;
+              h += 0.04;
+            } else {
+              cr += (mR * 0.82 - cr) * _sp * 0.52;
+              cg += (mG * 0.76 - cg) * _sp * 0.52;
+              cb += (mB * 0.70 - cb) * _sp * 0.52;
+              h -= _sp * 0.22;
+              r = Math.min(0.97, r + _sp * 0.28);
+              a *= 1 - _sp * 0.22;
+            }
+          }
+          if (_dampBase > 0.05 && _fineW > 0.82 && !isTimber && stage !== 8) {
+            const _eff = clamp01((_fineW - 0.82) * 4.5) * _dampBase * (stage === 3 ? 0.55 : 0.32);
+            cr += (228 - cr) * _eff; cg += (224 - cg) * _eff; cb += (212 - cb) * _eff;
+            r = Math.min(0.96, r + _eff * 0.35);
+          }
+          if (_crackW > 0.02) {
+            cr += (mR * 0.48 - cr) * _crackW * 0.75;
+            cg += (mG * 0.48 - cg) * _crackW * 0.75;
+            cb += (mB * 0.48 - cb) * _crackW * 0.75;
+            h -= _crackW * 0.28; r = Math.min(0.97, r + _crackW * 0.3); a *= 1 - _crackW * 0.34;
+          }
+          if (_dampBase > 0.01) {
+            const _db = _dampBase * (0.14 + sootAmt * 0.28 + wetAmt * 0.22);
+            cr *= 1 - _db; cg *= 1 - _db * 0.98; cb *= 1 - _db * 1.02;
+          }
+        } else if (isMarble) {
+          if (_crackW > 0.02) {
+            const _t = _crackW * 0.42;
+            cr += (mR * 0.72 - cr) * _t; cg += (mG * 0.68 - cg) * _t; cb += (mB * 0.64 - cb) * _t;
+            h -= _crackW * 0.12; r = Math.min(0.82, r + _t * 0.42); a *= 1 - _crackW * 0.18;
+            if (mtl) mv *= (1 - _crackW * 0.65);
+          }
+          if (_dampBase > 0.02 && stage !== 2) {
+            const _pt = _dampBase * 0.18 * (0.5 + _spallM * 0.5);
+            cr += (168 - cr) * _pt; cg += (152 - cg) * _pt; cb += (126 - cb) * _pt;
+            r = Math.min(0.72, r + _pt * 0.38);
+          }
+        }
+
+        // Micro-crystalline mica/quartz glints on foreground walls
+        if (_fineW > 0.993 && (stage === 0 || stage === 2 || stage === 5 || stage === 6 || stage === 8 || stage === 11)) {
+          cr += (255 - cr) * 0.26; cg += (248 - cg) * 0.26; cb += (234 - cb) * 0.26;
+          r = 0.08;
+        }
+
+        const _grain = (_fineW - 0.5) * (isMarble ? 0.03 : 0.075);
+        h += _grain * 0.45;
+        cr *= 1 + _grain * 0.65; cg *= 1 + _grain * 0.65; cb *= 1 + _grain * 0.65;
+
         rgb[p] = cr; rgb[p + 1] = cg; rgb[p + 2] = cb; rgb[p + 3] = 255;
         ht[i] = clamp01(h);
         rgh[i] = clamp01(r);
         ao[i] = clamp01(a);
+        if (mtl) mtl[i] = clamp01(mv);
       }
     }
-    return buildMapsFromField(sz, rgb, ht, rgh, ao, isMarble ? 3.2 : 5.2);
+    return buildMapsFromField(sz, rgb, ht, rgh, ao, isMarble ? 3.6 : 5.8, mtl);
   }
 
   // Synthesize seamless 256x256 TRIM / CARVED CORNICE / COLUMN PBR set (zero per-pixel allocations!)
@@ -17345,6 +17542,7 @@ function w3dShadows() {
     const mR = cMort[0], mG = cMort[1], mB = cMort[2];
     const gR = cGold[0], gG = cGold[1], gB = cGold[2];
     const hasGold = stage === 2 || stage === 6 || stage === 11;
+    const mtl = hasGold ? new Float32Array(sz * sz) : null;
     const rMin = ms.rMin, rMax = ms.rMax;
     const seed = 1400 + stage * 47;
 
@@ -17360,16 +17558,35 @@ function w3dShadows() {
         const flutes = Math.cos(u * 50.26548) * 0.5 + 0.5;
         let t = flutes * 0.55 + band * 0.25 + micro * 0.15;
         let cr = aR + (bR - aR) * t, cg = aG + (bG - aG) * t, cb = aB + (bB - aB) * t;
-        if (trimGold) { cr += (gR - cr) * trimGold; cg += (gG - cg) * trimGold; cb += (gB - cb) * trimGold; }
-        t = clamp01((1 - flutes) * 0.16);
+        let _mvT = mtl ? 0.02 : 0.0;
+        if (trimGold) {
+          const _tarnish = clamp01((micro - 0.48) * 2.2);
+          const _trR = gR * (1 - _tarnish * 0.42) + 86 * _tarnish * 0.25;
+          const _trG = gG * (1 - _tarnish * 0.36) + 118 * _tarnish * 0.25;
+          const _trB = gB * (1 - _tarnish * 0.46) + 92 * _tarnish * 0.22;
+          cr += (_trR - cr) * trimGold; cg += (_trG - cg) * trimGold; cb += (_trB - cb) * trimGold;
+          if (mtl) _mvT = 0.88 * (1 - _tarnish * 0.48);
+        }
+        t = clamp01((1 - flutes) * 0.24);
         cr += (mR - cr) * t; cg += (mG - cg) * t; cb += (mB - cb) * t;
+
+        // v76: chipped flute crests, rising plinth grime & capital drip streaks
+        const _drip = pNoise(u, v * 0.35, 16, seed + 53);
+        const _capDrip = v > 0.76 ? clamp01((v - 0.76) * 4.2) * clamp01((_drip - 0.42) * 2.3) : 0;
+        const _plinth = v < 0.24 ? clamp01((0.24 - v) * 4.2) : 0;
+        const _chip = (flutes > 0.72 && micro > 0.68) ? clamp01((micro - 0.68) * 3.8) : 0;
+        const _darken = _plinth * 0.28 + _capDrip * 0.32 + _chip * 0.16;
+        cr *= 1 - _darken; cg *= 1 - _darken * 0.98; cb *= 1 - _darken * 1.02;
+
         rgb[p] = cr; rgb[p + 1] = cg; rgb[p + 2] = cb; rgb[p + 3] = 255;
-        ht[i] = clamp01(0.45 + flutes * 0.35 + band * 0.12 + micro * 0.08);
-        rgh[i] = clamp01(rMin + (rMax - rMin) * (0.38 + (1 - flutes) * 0.22));
-        ao[i] = clamp01(0.76 + flutes * 0.24);
+        ht[i] = clamp01(0.42 + flutes * 0.38 + band * 0.12 + micro * 0.08 - _chip * 0.22);
+        const _trRgh = rMin + (rMax - rMin) * (0.36 + (1 - flutes) * 0.28 + _plinth * 0.24 + _chip * 0.26) - _capDrip * 0.14;
+        rgh[i] = clamp01(trimGold ? Math.max(0.18, _trRgh * 0.55) : _trRgh);
+        ao[i] = clamp01(0.68 + flutes * 0.30 - _plinth * 0.16 - _capDrip * 0.18 - _chip * 0.14);
+        if (mtl) mtl[i] = clamp01(_mvT);
       }
     }
-    return buildMapsFromField(sz, rgb, ht, rgh, ao, 3.8);
+    return buildMapsFromField(sz, rgb, ht, rgh, ao, 4.4, mtl);
   }
 
   function getStagePBR(stage) {
@@ -17420,7 +17637,11 @@ function w3dShadows() {
       envMapIntensity: sl.envI
     }, opts || {});
 
-    const usePhys = typeof THREE.MeshPhysicalMaterial === 'function' && (pr.phys || stage === 9 || stage === 2 || stage === 6 || stage === 10);
+    if (texSet.metalnessMap) {
+      cfg.metalnessMap = texSet.metalnessMap;
+      cfg.metalness = 1.0;
+    }
+    const usePhys = typeof THREE.MeshPhysicalMaterial === 'function' && (pr.phys || stage === 0 || stage === 2 || stage === 3 || stage === 5 || stage === 6 || stage === 9 || stage === 10 || stage === 11);
     if (usePhys) {
       if (stage === 9) {
         cfg.clearcoat = 0.92;
@@ -18319,7 +18540,7 @@ function w3dShadows() {
           // Only dispose non-cached strip/arch/particle textures (never cached 512 PBR sets!)
           const isCached = isCachedTexture(m.map);
           if (!isCached) {
-            for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'emissiveMap']) {
+            for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'metalnessMap', 'emissiveMap']) {
               if (m[k] && !isCachedTexture(m[k])) {
                 if (m[k].image && m[k].image.tagName === 'CANVAS') zeroCanvas(m[k].image);
                 m[k].dispose();
@@ -18337,7 +18558,7 @@ function w3dShadows() {
     if (!tex) return false;
     for (const entry of state.pbrCache.values()) {
       for (const grp of [entry.floor, entry.wall, entry.trim]) {
-        if (grp && (grp.map === tex || grp.normalMap === tex || grp.roughnessMap === tex || grp.aoMap === tex)) return true;
+        if (grp && (grp.map === tex || grp.normalMap === tex || grp.roughnessMap === tex || grp.aoMap === tex || grp.metalnessMap === tex)) return true;
       }
     }
     return false;
@@ -35589,6 +35810,1152 @@ if (window.V74_WORLD_SKIES && typeof window.V74_WORLD_SKIES.install === "functio
   window.V75_FLUID = { version: '75.0', COMBO, install, tick: v75TickPlayer, launchCombo };
 })();
 window.V75_FLUID.install();
+</script>
+
+
+<script>
+/* ============================================================================
+   v76 — SURFACE MATERIAL, WEATHERING, REFLECTIONS, CAUSTICS & PARTICLES
+   Standalone, idempotent module exposing window.V76_WEATHERING.
+   - 12 stage-authentic weathering profiles matched to IRL_LOCATIONS[0..11]
+   - source-atop macro back-wall weathering (zero bleed into open sky arches!)
+   - LRU-3 tiled normal/roughness relief on back walls & arcades (disposal-safe!)
+   - Physical floor clearcoatRoughnessMap + sheen + thin-film iridescence (soffit-safe!)
+   - Live animated water-reflected caustics (S0, S3, S9, S10)
+   - Torch/brazier rising thermal heat-haze shimmer (S0, S4, S6, S8, S11)
+   - World-space vertex weathering + rubble + alpha-mapped hanging vines/cobwebs (fixed -r*T Y!)
+   - Zero-alloc pool of 110 grounded wisps, ceiling drips/grit & reactive steps
+   ============================================================================ */
+(function () {
+  'use strict';
+
+  const MAX_DETAIL_CACHE = 3;
+  const MAX_RUBBLE = 180;
+  const MAX_HANG = 110;
+  const PARTICLE_POOL = 110;
+  const TWO_PI = Math.PI * 2;
+
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function hash2(a, b, s) {
+    let h = Math.imul((a | 0), 374761393) + Math.imul((b | 0), 668265263) + Math.imul((s | 0), 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  function zeroCanvas(c) { if (c && c.tagName === 'CANVAS') { c.width = 0; c.height = 0; } }
+  function hexRgb(hex) {
+    const h = String(hex || '#888888').replace('#', '');
+    const n = parseInt(h.length === 3 ? h[0]+h[0]+h[1]+h[1]+h[2]+h[2] : h, 16) || 0x888888;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function sm(t) { return t * t * (3 - 2 * t); }
+  function pNoise(u, v, period, seed) {
+    const x = u * period, y = v * period;
+    const x0 = Math.floor(x), y0 = Math.floor(y);
+    const fx = sm(x - x0), fy = sm(y - y0);
+    const ix0 = ((x0 % period) + period) % period;
+    const iy0 = ((y0 % period) + period) % period;
+    const ix1 = (ix0 + 1) % period, iy1 = (iy0 + 1) % period;
+    const a = hash2(ix0, iy0, seed), b = hash2(ix1, iy0, seed);
+    const c = hash2(ix0, iy1, seed), d = hash2(ix1, iy1, seed);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  }
+
+  // 12 authentic real-world weathering recipes matched to IRL_LOCATIONS[0..11]
+  const WEATHER_PROFILES = [
+    // 0 Lahore Fort & Ravi River
+    { id: 0, runoff: 0.64, spall: 0.44, spallCol: '#8a3e28', spallEdge: '#e6c294', crack: 0.44, baseCol: '#382418', baseAmt: 0.46, effAmt: 0.24, effCol: 'rgba(222,212,190,', mossAmt: 0.16, mossCol: '64,86,42', soot: 0.56, normStr: 0.68, wallEnv: 0.62, floorEnv: 1.05, floorCC: 0.24, sheen: 0.0, sheenCol: 0xffffff, sheenR: 0.5, irid: 0.0, iridIOR: 1.33, reflCol: '255,204,128', reflAmt: 0.18, causticCol: '255,212,138', causticAmt: 0.09, heatHaze: true, drip: true, dripCol: 'rgba(215,232,240,', wispCol: 'rgba(240,204,148,', wispAmt: 0.13, stepCol: '#d6a874', hangKind: 'tab', hangCol: 0x5c4a38, rubbleCol: 0x9c6e46 },
+    // 1 Shalimar Bagh
+    { id: 1, runoff: 0.54, spall: 0.36, spallCol: '#8c3d2e', spallEdge: '#e8d0b6', crack: 0.30, baseCol: '#3a3420', baseAmt: 0.42, effAmt: 0.14, effCol: 'rgba(228,220,200,', mossAmt: 0.38, mossCol: '56,92,42', soot: 0.34, normStr: 0.64, wallEnv: 0.58, floorEnv: 0.94, floorCC: 0.14, sheen: 0.16, sheenCol: 0x628c46, sheenR: 0.72, irid: 0.0, iridIOR: 1.33, reflCol: '255,190,152', reflAmt: 0.12, causticCol: '255,200,156', causticAmt: 0.0, heatHaze: false, drip: false, dripCol: 'rgba(215,235,220,', wispCol: 'rgba(248,198,176,', wispAmt: 0.11, stepCol: '#c9886c', hangKind: 'vine', hangCol: 0x3b6834, rubbleCol: 0x9c5a44 },
+    // 2 Sheesh Mahal — delicate royal patina + aged glass/silver thin-film iridescence
+    { id: 2, runoff: 0.14, spall: 0.08, spallCol: '#929eb0', spallEdge: '#f4f8ff', crack: 0.16, baseCol: '#48546e', baseAmt: 0.22, effAmt: 0.06, effCol: 'rgba(232,240,252,', mossAmt: 0.0, mossCol: '80,90,100', soot: 0.22, normStr: 0.46, wallEnv: 0.92, floorEnv: 1.55, floorCC: 0.90, sheen: 0.36, sheenCol: 0xdceaff, sheenR: 0.44, irid: 0.26, iridIOR: 1.38, reflCol: '204,228,255', reflAmt: 0.26, causticCol: '210,234,255', causticAmt: 0.0, heatHaze: false, drip: false, dripCol: 'rgba(220,238,255,', wispCol: 'rgba(204,226,255,', wispAmt: 0.09, stepCol: '#dce6f4', hangKind: 'none', hangCol: 0x8ea0b8, rubbleCol: 0xb8c4d4 },
+    // 3 Chand Baori Stepwell — heavy tide marks, moss/algae, calcification, turquoise cistern caustics
+    { id: 3, runoff: 0.88, spall: 0.34, spallCol: '#364438', spallEdge: '#9cb09c', crack: 0.48, baseCol: '#182b24', baseAmt: 0.68, effAmt: 0.46, effCol: 'rgba(220,234,224,', mossAmt: 0.68, mossCol: '42,96,52', soot: 0.32, normStr: 0.78, wallEnv: 0.72, floorEnv: 1.32, floorCC: 0.56, sheen: 0.30, sheenCol: 0x5c8c42, sheenR: 0.70, irid: 0.22, iridIOR: 1.33, reflCol: '150,236,214', reflAmt: 0.24, causticCol: '132,246,220', causticAmt: 0.14, heatHaze: false, drip: true, dripCol: 'rgba(186,244,230,', wispCol: 'rgba(154,224,206,', wispAmt: 0.16, stepCol: '#6d9478', hangKind: 'vine', hangCol: 0x2f683c, rubbleCol: 0x5c6d5c },
+    // 4 Panipat Siege Camp — charred scorch stains, heavy soot, iron hardware rust, heat haze
+    { id: 4, runoff: 0.44, spall: 0.40, spallCol: '#2e1d14', spallEdge: '#a07854', crack: 0.45, baseCol: '#1e140e', baseAmt: 0.58, effAmt: 0.06, effCol: 'rgba(180,150,120,', mossAmt: 0.08, mossCol: '64,66,34', soot: 0.82, normStr: 0.72, wallEnv: 0.54, floorEnv: 0.75, floorCC: 0.0, sheen: 0.0, sheenCol: 0xffffff, sheenR: 0.5, irid: 0.0, iridIOR: 1.33, reflCol: '255,152,72', reflAmt: 0.12, causticCol: '255,160,80', causticAmt: 0.0, heatHaze: true, drip: false, dripCol: 'rgba(180,150,120,', wispCol: 'rgba(196,154,118,', wispAmt: 0.14, stepCol: '#7d5636', hangKind: 'tab', hangCol: 0x3b2b1f, rubbleCol: 0x59422f },
+    // 5 Agra Fort Diwan-i-Khas — aged Makrana marble patina & soft subsurface sheen
+    { id: 5, runoff: 0.30, spall: 0.14, spallCol: '#b0a696', spallEdge: '#f6f2e8', crack: 0.22, baseCol: '#4c4654', baseAmt: 0.28, effAmt: 0.08, effCol: 'rgba(232,226,214,', mossAmt: 0.04, mossCol: '86,92,72', soot: 0.24, normStr: 0.48, wallEnv: 0.84, floorEnv: 1.38, floorCC: 0.38, sheen: 0.36, sheenCol: 0xe8e4f5, sheenR: 0.44, irid: 0.0, iridIOR: 1.33, reflCol: '214,226,255', reflAmt: 0.20, causticCol: '214,226,255', causticAmt: 0.0, heatHaze: false, drip: false, dripCol: 'rgba(218,228,248,', wispCol: 'rgba(212,216,242,', wispAmt: 0.10, stepCol: '#ded8e8', hangKind: 'none', hangCol: 0x8e869c, rubbleCol: 0xc2bcc8 },
+    // 6 Fatehpur Sikri — wind-pitted honeycomb sandstone, warm sheen, gold inlay, heat haze
+    { id: 6, runoff: 0.50, spall: 0.48, spallCol: '#7c3f20', spallEdge: '#ebd0a2', crack: 0.38, baseCol: '#3d2814', baseAmt: 0.42, effAmt: 0.16, effCol: 'rgba(234,218,184,', mossAmt: 0.06, mossCol: '82,86,44', soot: 0.42, normStr: 0.66, wallEnv: 0.72, floorEnv: 1.32, floorCC: 0.52, sheen: 0.24, sheenCol: 0xffe4b8, sheenR: 0.55, irid: 0.0, iridIOR: 1.33, reflCol: '255,216,128', reflAmt: 0.20, causticCol: '255,216,128', causticAmt: 0.0, heatHaze: true, drip: false, dripCol: 'rgba(236,216,178,', wispCol: 'rgba(240,204,132,', wispAmt: 0.12, stepCol: '#d9a468', hangKind: 'tab', hangCol: 0x614426, rubbleCol: 0xb07c4a },
+    // 7 Nishat Bagh Srinagar — mountain-dew lichen, damp stone, hanging ivy
+    { id: 7, runoff: 0.58, spall: 0.28, spallCol: '#705248', spallEdge: '#e0c6b6', crack: 0.32, baseCol: '#342432', baseAmt: 0.40, effAmt: 0.12, effCol: 'rgba(220,214,200,', mossAmt: 0.44, mossCol: '78,106,62', soot: 0.28, normStr: 0.62, wallEnv: 0.60, floorEnv: 0.96, floorCC: 0.14, sheen: 0.16, sheenCol: 0x708c5c, sheenR: 0.72, irid: 0.0, iridIOR: 1.33, reflCol: '240,186,204', reflAmt: 0.12, causticCol: '240,186,204', causticAmt: 0.0, heatHaze: false, drip: false, dripCol: 'rgba(222,226,238,', wispCol: 'rgba(232,188,206,', wispAmt: 0.11, stepCol: '#c49686', hangKind: 'vine', hangCol: 0x456940, rubbleCol: 0x9c7b6c },
+    // 8 Jaisalmer Thar Desert — wind-scoured dry sandstone, drifted sand wedges, heat haze, matte!
+    { id: 8, runoff: 0.18, spall: 0.46, spallCol: '#8a5f2c', spallEdge: '#f4d69c', crack: 0.56, baseCol: '#b88c52', baseAmt: 0.44, effAmt: 0.26, effCol: 'rgba(244,224,174,', mossAmt: 0.0, mossCol: '120,100,60', soot: 0.16, normStr: 0.74, wallEnv: 0.50, floorEnv: 0.78, floorCC: 0.0, sheen: 0.0, sheenCol: 0xffffff, sheenR: 0.5, irid: 0.0, iridIOR: 1.33, reflCol: '255,226,158', reflAmt: 0.0, causticCol: '255,226,158', causticAmt: 0.0, heatHaze: true, drip: false, dripCol: 'rgba(244,220,164,', wispCol: 'rgba(240,204,132,', wispAmt: 0.20, stepCol: '#e8be76', hangKind: 'wedge', hangCol: 0xd9b06e, rubbleCol: 0xc2924c },
+    // 9 Karakoram Frozen Pass — hoarfrost, snow fillets, glacial prism shimmer
+    { id: 9, runoff: 0.56, spall: 0.30, spallCol: '#385878', spallEdge: '#eef8ff', crack: 0.46, baseCol: '#b8daf4', baseAmt: 0.46, effAmt: 0.48, effCol: 'rgba(240,250,255,', mossAmt: 0.0, mossCol: '120,150,180', soot: 0.0, normStr: 0.62, wallEnv: 0.94, floorEnv: 1.52, floorCC: 0.90, sheen: 0.72, sheenCol: 0xcff2ff, sheenR: 0.28, irid: 0.18, iridIOR: 1.31, reflCol: '204,238,255', reflAmt: 0.24, causticCol: '198,242,255', causticAmt: 0.10, heatHaze: false, drip: true, dripCol: 'rgba(226,246,255,', wispCol: 'rgba(226,244,255,', wispAmt: 0.18, stepCol: '#eaf6ff', hangKind: 'wedge', hangCol: 0xdcf0ff, rubbleCol: 0x6280a0 },
+    // 10 Monsoon Jungle — lush moss/vines, structural cracks, wet mineral iridescence & emerald shimmer
+    { id: 10, runoff: 0.92, spall: 0.54, spallCol: '#303424', spallEdge: '#7d8a64', crack: 0.64, baseCol: '#162814', baseAmt: 0.72, effAmt: 0.10, effCol: 'rgba(182,208,162,', mossAmt: 0.86, mossCol: '42,96,34', soot: 0.24, normStr: 0.84, wallEnv: 0.76, floorEnv: 1.28, floorCC: 0.68, sheen: 0.30, sheenCol: 0x5c8c42, sheenR: 0.70, irid: 0.22, iridIOR: 1.33, reflCol: '166,232,188', reflAmt: 0.26, causticCol: '162,238,186', causticAmt: 0.11, heatHaze: false, drip: true, dripCol: 'rgba(196,240,224,', wispCol: 'rgba(176,226,184,', wispAmt: 0.17, stepCol: '#608c48', hangKind: 'vine', hangCol: 0x2d5e26, rubbleCol: 0x4f543d },
+    // 11 Red Fort Old Delhi — aged crimson sandstone, lamp soot, brass band, lime spalling, heat haze
+    { id: 11, runoff: 0.58, spall: 0.38, spallCol: '#6b2218', spallEdge: '#f0dfd0', crack: 0.36, baseCol: '#2c1210', baseAmt: 0.44, effAmt: 0.20, effCol: 'rgba(236,222,204,', mossAmt: 0.08, mossCol: '72,76,40', soot: 0.58, normStr: 0.68, wallEnv: 0.68, floorEnv: 1.12, floorCC: 0.24, sheen: 0.0, sheenCol: 0xffffff, sheenR: 0.5, irid: 0.0, iridIOR: 1.33, reflCol: '255,196,120', reflAmt: 0.18, causticCol: '255,196,120', causticAmt: 0.0, heatHaze: true, drip: false, dripCol: 'rgba(240,220,190,', wispCol: 'rgba(244,186,144,', wispAmt: 0.12, stepCol: '#c4644c', hangKind: 'tab', hangCol: 0x4d2620, rubbleCol: 0x8f3c2c }
+  ];
+
+  const state = {
+    installed: false,
+    builtStage: -1,
+    detailCache: new Map(),
+    useTick: 0,
+    orig: {},
+    rubbleMesh: null,
+    hangMesh: null,
+    hangTex: null,
+    hangCanvas: null,
+    drips: [],
+    particles: [],
+    pCursor: 0,
+    prevGround: true,
+    stepTimer: 0,
+    ambientTimer: 0,
+    stats: {
+      stage: -1,
+      wallPasses: 0,
+      sootPlumes: 0,
+      detailAttached: 0,
+      rubbleCount: 0,
+      hangCount: 0,
+      soffitPreserved: false,
+      reflPoolsDrawn: 0,
+      causticsDrawn: 0,
+      heatHazeDrawn: 0,
+      physUpgrades: 0,
+      particlesActive: 0,
+      evictions: 0
+    }
+  };
+
+  for (let i = 0; i < PARTICLE_POOL; i++) {
+    state.particles.push({
+      active: false, kind: 0,
+      x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, sz: 2,
+      col: '#d6a874', alpha: 0.5, floorY: 9999
+    });
+  }
+  function spawnV76(kind, x, y, vx, vy, maxLife, sz, col, alpha, floorY) {
+    const p = state.particles[state.pCursor];
+    state.pCursor = (state.pCursor + 1) % PARTICLE_POOL;
+    p.active = true; p.kind = kind;
+    p.x = x; p.y = y; p.vx = vx; p.vy = vy;
+    p.life = 0; p.maxLife = maxLife; p.sz = sz;
+    p.col = col; p.alpha = alpha; p.floorY = floorY || 9999;
+  }
+
+  function getProf(stage) {
+    return WEATHER_PROFILES[clamp(stage | 0, 0, WEATHER_PROFILES.length - 1)] || WEATHER_PROFILES[0];
+  }
+
+  // Procedural 64x128 alpha-mapped foliage vine or dusty cobweb texture (alphaTest: 0.35!)
+  function makeHangTexture(kind) {
+    const can = document.createElement('canvas');
+    can.width = 64; can.height = 128;
+    const ctx = can.getContext('2d');
+    ctx.clearRect(0, 0, 64, 128);
+
+    if (kind === 'vine') {
+      // Branching irregular moss/ivy tendril tapering downward
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(32, 0);
+      ctx.bezierCurveTo(22, 34, 42, 68, 30, 118);
+      ctx.stroke();
+
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(28, 16); ctx.quadraticCurveTo(14, 38, 12, 68);
+      ctx.moveTo(35, 34); ctx.quadraticCurveTo(48, 52, 50, 82);
+      ctx.stroke();
+
+      // Organic scalloped leaves tapering toward tip
+      for (let i = 0; i < 16; i++) {
+        const u = i / 15;
+        const py = 6 + u * 110;
+        const cx = 32 + Math.sin(u * 5.2) * 8;
+        const side = (i & 1) ? 1 : -1;
+        const lw = (11 - u * 5.5) * (0.8 + hash2(i, 7, 13) * 0.45);
+        const lh = lw * 0.55;
+        const shade = Math.round(180 + (1 - u) * 60 - (i % 3) * 20);
+        ctx.fillStyle = `rgb(${shade},${Math.min(255, shade + 15)},${shade - 10})`;
+        ctx.save();
+        ctx.translate(cx + side * (5 + u * 2), py);
+        ctx.rotate(side * (0.45 + u * 0.35));
+        ctx.beginPath();
+        ctx.ellipse(0, 0, lw, lh, 0, 0, TWO_PI);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Side branch leaf tufts
+      for (const [lx, ly, r] of [[14, 42, 7], [11, 62, 6], [46, 56, 7], [49, 76, 5.5]]) {
+        ctx.fillStyle = 'rgb(210,235,200)';
+        ctx.beginPath(); ctx.ellipse(lx, ly, r, r * 0.65, 0.3, 0, TWO_PI); ctx.fill();
+      }
+    } else {
+      // Delicate dusty corner cobweb / soot-draped lichen tendrils (irregular tapered silhouette)
+      ctx.fillStyle = 'rgb(215,208,195)';
+      ctx.beginPath();
+      ctx.moveTo(4, 0); ctx.lineTo(60, 0);
+      ctx.quadraticCurveTo(46, 28, 42, 54);
+      ctx.quadraticCurveTo(34, 34, 30, 88);
+      ctx.quadraticCurveTo(22, 42, 16, 62);
+      ctx.quadraticCurveTo(10, 24, 4, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Punch irregular lace holes with destination-out so it reads as delicate web/frayed soot
+      ctx.globalCompositeOperation = 'destination-out';
+      for (const [hx, hy, hr] of [[24, 14, 6], [40, 12, 5], [22, 30, 4.5], [34, 24, 5], [28, 44, 4], [18, 22, 3.5]]) {
+        ctx.beginPath(); ctx.arc(hx, hy, hr, 0, TWO_PI); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    const tex = new THREE.CanvasTexture(can);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return { tex, can };
+  }
+
+  // --------------------------------------------------------------------------
+  // 1. LRU-3 TILED BACK-WALL & ARCADE DETAIL NORMAL + ROUGHNESS MAPS
+  // --------------------------------------------------------------------------
+  function getDetailMaps(stage) {
+    state.useTick++;
+    if (state.detailCache.has(stage)) {
+      const e = state.detailCache.get(stage);
+      e.lastUsed = state.useTick;
+      return e;
+    }
+    while (state.detailCache.size >= MAX_DETAIL_CACHE) {
+      let oldK = null, oldT = Infinity;
+      for (const [k, v] of state.detailCache.entries()) {
+        if (v.lastUsed < oldT) { oldT = v.lastUsed; oldK = k; }
+      }
+      if (oldK === null) break;
+      const old = state.detailCache.get(oldK);
+      if (old.normalMap) old.normalMap.dispose();
+      if (old.roughnessMap) old.roughnessMap.dispose();
+      if (old.canvases) old.canvases.forEach(zeroCanvas);
+      state.detailCache.delete(oldK);
+      state.stats.evictions++;
+    }
+
+    const sz = 256, mask = sz - 1, inv = 1 / sz;
+    const wp = getProf(stage);
+    const seed = 3100 + stage * 67;
+    const ht = new Float32Array(sz * sz);
+    const rgh = new Float32Array(sz * sz);
+    const isMarble = stage === 2 || stage === 5 || stage === 6;
+
+    for (let y = 0; y < sz; y++) {
+      const v = y * inv;
+      for (let x = 0; x < sz; x++) {
+        const u = x * inv;
+        const i = y * sz + x;
+        const n1 = pNoise(u, v, 8, seed);
+        const n2 = pNoise(u, v, 24, seed + 17);
+        const streak = pNoise(u, v * 0.25, 16, seed + 41);
+        const course = Math.abs(((v * 6) % 1) - 0.5) > 0.455 ? 0.22 : 0;
+        const spall = (!isMarble && n1 > 0.68) ? (n1 - 0.68) * 1.45 : 0;
+        ht[i] = clamp(0.55 + n1 * 0.20 + n2 * 0.14 + (streak - 0.5) * 0.12 - course - spall * 0.35, 0, 1);
+        const baseR = isMarble ? 0.38 : (stage === 8 ? 0.90 : (stage === 3 || stage === 10 ? 0.62 : 0.78));
+        rgh[i] = clamp(baseR + (n2 - 0.5) * 0.18 + course * 0.5 + spall * 0.22 - (streak > 0.56 ? wp.runoff * 0.26 : 0), 0.12, 0.97);
+      }
+    }
+
+    const nCan = document.createElement('canvas'); nCan.width = sz; nCan.height = sz;
+    const rCan = document.createElement('canvas'); rCan.width = sz; rCan.height = sz;
+    const nCtx = nCan.getContext('2d'), rCtx = rCan.getContext('2d');
+    const nImg = nCtx.createImageData(sz, sz), rImg = rCtx.createImageData(sz, sz);
+    const nd = nImg.data, rd = rImg.data;
+    const str = isMarble ? 2.6 : 4.2;
+
+    for (let y = 0; y < sz; y++) {
+      const ym = (y - 1) & mask, yp = (y + 1) & mask;
+      for (let x = 0; x < sz; x++) {
+        const xm = (x - 1) & mask, xp = (x + 1) & mask;
+        const i = y * sz + x, p = i * 4;
+        const dx = (ht[ym*sz+xp] + 2*ht[y*sz+xp] + ht[yp*sz+xp] - ht[ym*sz+xm] - 2*ht[y*sz+xm] - ht[yp*sz+xm]) * str;
+        const dy = (ht[yp*sz+xm] + 2*ht[yp*sz+x] + ht[yp*sz+xp] - ht[ym*sz+xm] - 2*ht[ym*sz+x] - ht[ym*sz+xp]) * str;
+        const il = 1 / Math.hypot(dx, dy, 1);
+        nd[p] = Math.round((-dx * il * 0.5 + 0.5) * 255);
+        nd[p+1] = Math.round((dy * il * 0.5 + 0.5) * 255);
+        nd[p+2] = Math.round((il * 0.5 + 0.5) * 255);
+        nd[p+3] = 255;
+        const rv = Math.round(rgh[i] * 255);
+        rd[p] = rd[p+1] = rd[p+2] = rv; rd[p+3] = 255;
+      }
+    }
+    nCtx.putImageData(nImg, 0, 0);
+    rCtx.putImageData(rImg, 0, 0);
+
+    const wrap = (can) => {
+      const t = new THREE.CanvasTexture(can);
+      t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(3, 4);
+      t.colorSpace = THREE.NoColorSpace;
+      t.generateMipmaps = true;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      t.magFilter = THREE.LinearFilter;
+      t.needsUpdate = true;
+      return t;
+    };
+    const entry = {
+      normalMap: wrap(nCan),
+      roughnessMap: wrap(rCan),
+      canvases: [nCan, rCan],
+      lastUsed: state.useTick
+    };
+    state.detailCache.set(stage, entry);
+    return entry;
+  }
+
+  function detachStripDetailMaps() {
+    if (typeof W3D === 'undefined' || !Array.isArray(W3D.strips)) return;
+    for (let i = 0; i < W3D.strips.length; i++) {
+      const st = W3D.strips[i];
+      if (!st) continue;
+      for (const k of ['wall', 'arch']) {
+        const m = st[k] && st[k].material;
+        if (m && m._v76DetailAttached) {
+          m.normalMap = null;
+          m.roughnessMap = null;
+          m._v76DetailAttached = false;
+        }
+      }
+    }
+  }
+
+  function attachDetailMapsToReadyStrips(stage) {
+    if (typeof W3D === 'undefined' || !Array.isArray(W3D.strips)) return;
+    if (typeof GFX !== 'undefined' && !GFX.on) return;
+    const wp = getProf(stage);
+    const det = getDetailMaps(stage);
+    let attached = 0;
+    for (let i = 0; i < W3D.strips.length; i++) {
+      const st = W3D.strips[i];
+      if (!st || !st.ready) continue;
+      for (const k of ['wall', 'arch']) {
+        const m = st[k] && st[k].material;
+        if (!m || !m.isMeshStandardMaterial || m._v76DetailAttached) continue;
+        m.normalMap = det.normalMap;
+        m.normalScale = new THREE.Vector2(k === 'wall' ? wp.normStr : wp.normStr * 0.72, k === 'wall' ? wp.normStr : wp.normStr * 0.72);
+        m.roughnessMap = det.roughnessMap;
+        m.roughness = 1.0;
+        m.envMapIntensity = wp.wallEnv * (k === 'wall' ? 1.0 : 0.85);
+        m.needsUpdate = true;
+        m._v76DetailAttached = true;
+        attached++;
+      }
+    }
+    if (attached > 0) state.stats.detailAttached += attached;
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. MACRO BACK-WALL WEATHERING (source-atop -> NEVER bleeds into open sky!)
+  // --------------------------------------------------------------------------
+  function paintMacroWallWeathering(a0, a1) {
+    if (typeof G === 'undefined' || !G || typeof X === 'undefined' || !X) return;
+    if (typeof w3dRoofed !== 'function' || typeof w3dSolid !== 'function') return;
+    const st = G.stage;
+    const wp = getProf(st);
+    const rows = G.rows;
+    const T_ = typeof T !== 'undefined' ? T : 32;
+    const [bR, bG, bB] = hexRgb(wp.baseCol);
+
+    X.save();
+    X.globalCompositeOperation = 'source-atop';
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = a0; c <= a1; c++) {
+        if (!w3dRoofed(c, r)) continue;
+        const x = c * T_, y = r * T_;
+        const h1 = hash2(c, r, 71 + st * 13);
+        const h2 = hash2(c, r, 193 + st * 29);
+        const h3 = hash2(c, r, 317 + st * 41);
+
+        // A. Rainwater / seepage drip streaks descending from ceilings
+        if (wp.runoff > 0.08 && w3dSolid(c, r - 1) && h1 < 0.78) {
+          const n = 1 + (h2 > 0.45 ? 1 : 0) + (wp.runoff > 0.7 && h3 > 0.35 ? 1 : 0);
+          for (let k = 0; k < n; k++) {
+            const sk = hash2(c, r, 500 + k * 37 + st);
+            const sx = x + 3 + sk * (T_ - 6);
+            const sw = 1.6 + hash2(c, r, 610 + k * 19) * 3.8;
+            const sh = T_ * (0.9 + hash2(c, r, 720 + k * 23) * (1.8 + wp.runoff * 1.9));
+            const alpha = (0.14 + wp.runoff * 0.24) * (0.65 + sk * 0.5);
+            const g = X.createLinearGradient(0, y, 0, y + sh);
+            g.addColorStop(0, `rgba(${bR},${bG},${bB},${alpha.toFixed(3)})`);
+            g.addColorStop(0.55, `rgba(${bR},${bG},${bB},${(alpha * 0.45).toFixed(3)})`);
+            g.addColorStop(1, `rgba(${bR},${bG},${bB},0)`);
+            X.fillStyle = g;
+            X.fillRect(sx - sw * 0.5, y, sw, sh);
+          }
+        }
+
+        // B. Rising ground damp / sand drift / snow fillet + mineral efflorescence along floor bases
+        if (wp.baseAmt > 0.05 && w3dSolid(c, r + 1)) {
+          const bh = 10 + h2 * 18 + wp.baseAmt * 14;
+          const g = X.createLinearGradient(0, y + T_, 0, y + T_ - bh);
+          g.addColorStop(0, `rgba(${bR},${bG},${bB},${(wp.baseAmt * 0.52).toFixed(3)})`);
+          g.addColorStop(0.65, `rgba(${bR},${bG},${bB},${(wp.baseAmt * 0.16).toFixed(3)})`);
+          g.addColorStop(1, `rgba(${bR},${bG},${bB},0)`);
+          X.fillStyle = g;
+          X.fillRect(x, y + T_ - bh, T_, bh);
+
+          if (wp.effAmt > 0.05 && h1 < wp.effAmt * 1.6) {
+            const ew = 10 + h3 * 16, eh = 3 + h2 * 9;
+            X.fillStyle = wp.effCol + (0.16 + wp.effAmt * 0.24).toFixed(3) + ')';
+            X.beginPath();
+            X.ellipse(x + h2 * T_, y + T_ - 4 - h3 * 8, ew * 0.5, eh * 0.5, 0, 0, TWO_PI);
+            X.fill();
+          }
+        }
+
+        // C. Moss / lichen / creeping damp patches near mortar edges & wall bases
+        if (wp.mossAmt > 0.04 && (w3dSolid(c, r + 1) || w3dSolid(c, r - 1) || w3dSolid(c - 1, r) || w3dSolid(c + 1, r)) && h3 < wp.mossAmt * 0.85) {
+          const mx = x + 4 + h1 * (T_ - 8);
+          const my = w3dSolid(c, r + 1) ? (y + T_ - 4 - h2 * 14) : (w3dSolid(c, r - 1) ? (y + 3 + h2 * 16) : (y + h2 * T_));
+          const rad = 4.5 + h1 * 9.5 + wp.mossAmt * 6;
+          X.fillStyle = `rgba(${wp.mossCol},${(0.24 + wp.mossAmt * 0.34).toFixed(3)})`;
+          X.beginPath();
+          X.ellipse(mx, my, rad, rad * (0.55 + h2 * 0.45), h3 * 1.5, 0, TWO_PI);
+          X.fill();
+          X.fillStyle = `rgba(${wp.mossCol},${(0.36 + wp.mossAmt * 0.25).toFixed(3)})`;
+          X.beginPath();
+          X.arc(mx - rad * 0.25, my - rad * 0.15, rad * 0.36, 0, TWO_PI);
+          X.fill();
+        }
+
+        // D. Chipped plaster / exposed under-brick / tafoni erosion patches
+        if (wp.spall > 0.08 && h2 < wp.spall * 0.36 && !w3dSolid(c, r)) {
+          const px = x + 6 + h1 * (T_ - 12), py = y + 6 + h3 * (T_ - 12);
+          const pw = 6 + h2 * 12, ph = 5 + h1 * 9;
+          X.fillStyle = wp.spallCol;
+          X.globalAlpha = 0.56;
+          X.beginPath();
+          X.moveTo(px - pw*0.5, py - ph*0.1);
+          X.lineTo(px - pw*0.15, py - ph*0.55);
+          X.lineTo(px + pw*0.45, py - ph*0.35);
+          X.lineTo(px + pw*0.52, py + ph*0.25);
+          X.lineTo(px + pw*0.05, py + ph*0.52);
+          X.lineTo(px - pw*0.42, py + ph*0.35);
+          X.closePath();
+          X.fill();
+          X.globalAlpha = 0.42;
+          X.strokeStyle = wp.spallEdge;
+          X.lineWidth = 0.9;
+          X.stroke();
+          X.globalAlpha = 1;
+        }
+
+        // E. Multi-segment structural hairline cracks near ceilings, corners & arch piers
+        if (wp.crack > 0.08 && (w3dSolid(c, r - 1) || w3dSolid(c - 1, r) || w3dSolid(c + 1, r)) && h1 > (1 - wp.crack * 0.32)) {
+          let cx0 = x + h2 * T_, cy0 = y + h3 * (T_ * 0.65);
+          X.strokeStyle = `rgba(16,10,8,${(0.30 + wp.crack * 0.32).toFixed(3)})`;
+          X.lineWidth = 0.85 + h2 * 0.65;
+          X.beginPath();
+          X.moveTo(cx0, cy0);
+          const segs = 3 + (h3 > 0.5 ? 2 : 0);
+          for (let s = 1; s <= segs; s++) {
+            cx0 += (hash2(c, r, 900 + s * 17) - 0.5) * 11;
+            cy0 += 4 + hash2(c, r, 940 + s * 23) * 7;
+            X.lineTo(cx0, cy0);
+          }
+          X.stroke();
+        }
+      }
+    }
+
+    // F. Parabolic rising dark soot plumes directly behind every torch & brazier in strip [a0..a1]
+    if (wp.soot > 0.05) {
+      const sources = [];
+      if (Array.isArray(G.torches)) for (let i = 0; i < G.torches.length; i++) sources.push(G.torches[i]);
+      if (Array.isArray(G.braziers)) for (let i = 0; i < G.braziers.length; i++) sources.push(G.braziers[i]);
+      const xMin = a0 * T_ - 26, xMax = (a1 + 1) * T_ + 26;
+      for (let i = 0; i < sources.length; i++) {
+        const s = sources[i];
+        if (!s || s.x < xMin || s.x > xMax) continue;
+        const sw = 18 + wp.soot * 16;
+        const sh = 46 + wp.soot * 48;
+        const g = X.createRadialGradient(s.x, s.y - sh * 0.42, 3, s.x, s.y - sh * 0.46, Math.max(sw, sh * 0.58));
+        g.addColorStop(0, `rgba(16,10,8,${(0.28 + wp.soot * 0.30).toFixed(3)})`);
+        g.addColorStop(0.55, `rgba(22,14,10,${(0.12 + wp.soot * 0.14).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(22,14,10,0)');
+        X.save();
+        X.translate(s.x, s.y - sh * 0.42);
+        X.scale(0.56, 1.0);
+        X.fillStyle = g;
+        X.beginPath();
+        X.arc(0, 0, sh * 0.62, 0, TWO_PI);
+        X.fill();
+        X.restore();
+        state.stats.sootPlumes++;
+      }
+    }
+
+    // G. Hanging stain marks directly below window sills
+    if (wp.runoff > 0.12 && (typeof W3D_WALLMODE === 'undefined' || (W3D_WALLMODE[st] || 'full') === 'full')) {
+      for (let c = a0 - 1; c <= a1; c++) {
+        if (((c % 5) + 5) % 5 !== 2) continue;
+        let r = 0;
+        while (r < rows) {
+          if (!(w3dRoofed(c, r) && w3dRoofed(c + 1, r))) { r++; continue; }
+          let e = r; while (e + 1 < rows && w3dRoofed(c, e + 1) && w3dRoofed(c + 1, e + 1)) e++;
+          if (e - r + 1 >= 3 && w3dSolid(c, r - 1) && w3dSolid(c, e + 1) && w3dSolid(c + 1, e + 1)) {
+            const xw = c * T_ + 12, ww = 2 * T_ - 24, ySill = (e + 1) * T_ - 8;
+            for (const fx of [0.12, 0.88]) {
+              const sx = xw + ww * fx;
+              const dg = X.createLinearGradient(0, ySill, 0, ySill + 20);
+              dg.addColorStop(0, `rgba(${bR},${bG},${bB},${(0.28 + wp.runoff * 0.28).toFixed(3)})`);
+              dg.addColorStop(1, `rgba(${bR},${bG},${bB},0)`);
+              X.fillStyle = dg;
+              X.fillRect(sx - 4, ySill, 8, 20);
+            }
+          }
+          r = e + 1;
+        }
+      }
+    }
+
+    X.restore();
+    state.stats.wallPasses++;
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. POST-BUILD: PHYSICAL FLOOR SPECULAR (SHEEN + IRIDESCENCE + CLEARCOAT),
+  //    VERTEX WEATHERING, RUBBLE & ALPHA-MAPPED HANGING VINES/COBWEBS
+  // --------------------------------------------------------------------------
+  function detachSharedWeatheringMeshes() {
+    if (state.rubbleMesh) {
+      if (state.rubbleMesh.parent) state.rubbleMesh.parent.remove(state.rubbleMesh);
+      if (state.rubbleMesh.geometry) state.rubbleMesh.geometry.dispose();
+      if (state.rubbleMesh.material) state.rubbleMesh.material.dispose();
+      state.rubbleMesh = null;
+    }
+    if (state.hangMesh) {
+      if (state.hangMesh.parent) state.hangMesh.parent.remove(state.hangMesh);
+      if (state.hangMesh.geometry) state.hangMesh.geometry.dispose();
+      if (state.hangMesh.material) state.hangMesh.material.dispose();
+      state.hangMesh = null;
+    }
+    if (state.hangTex) {
+      state.hangTex.dispose();
+      state.hangTex = null;
+    }
+    if (state.hangCanvas) {
+      zeroCanvas(state.hangCanvas);
+      state.hangCanvas = null;
+    }
+  }
+
+  function applyFloorSpecularAndVertexWeathering(stage) {
+    if (typeof W3D === 'undefined' || !W3D.root || !Array.isArray(W3D.strips)) return;
+    const wp = getProf(stage);
+    const touchedMats = new Set();
+    const torchList = [];
+    if (G && Array.isArray(G.torches)) for (const t of G.torches) torchList.push(t);
+    if (G && Array.isArray(G.braziers)) for (const b of G.braziers) torchList.push(b);
+
+    for (let i = 0; i < W3D.strips.length; i++) {
+      const st = W3D.strips[i];
+      if (!st) continue;
+
+      // Upgrade ONLY floorMesh material — NEVER touch v70_matte_soffit!
+      if (st.floorMesh && st.floorMesh.material && !touchedMats.has(st.floorMesh.material)) {
+        const fm = st.floorMesh.material;
+        touchedMats.add(fm);
+        if (fm.isMeshStandardMaterial) {
+          fm.envMapIntensity = wp.floorEnv;
+          if (fm.isMeshPhysicalMaterial) {
+            if (wp.floorCC > 0 && fm.roughnessMap) {
+              fm.clearcoat = wp.floorCC;
+              fm.clearcoatRoughness = 1.0;
+              fm.clearcoatRoughnessMap = fm.roughnessMap; // 0 extra VRAM!
+            }
+            if (wp.sheen > 0 && 'sheen' in fm) {
+              fm.sheen = wp.sheen;
+              fm.sheenColor = new THREE.Color(wp.sheenCol);
+              fm.sheenRoughness = wp.sheenR;
+            }
+            if (wp.irid > 0 && 'iridescence' in fm) {
+              fm.iridescence = wp.irid;
+              fm.iridescenceIOR = wp.iridIOR;
+            }
+            state.stats.physUpgrades++;
+          }
+          fm.needsUpdate = true;
+        }
+      }
+
+      // Deterministic world-space vertex weathering (skip S2 to preserve V72_POLISH's lifted coffered ceiling!)
+      if (stage !== 2) {
+        for (const key of ['floorMesh', 'mesh']) {
+          const m = st[key];
+          if (!m || !m.geometry || m._v76VertWeathered) continue;
+          const pos = m.geometry.attributes.position;
+          const col = m.geometry.attributes.color;
+          if (!pos || !col) continue;
+          const ca = col.array;
+          for (let v = 0; v < pos.count; v++) {
+            const wx = pos.getX(v), wy = -pos.getY(v);
+            const n = (hash2(Math.round(wx * 0.08), Math.round(wy * 0.08), 881 + stage) - 0.5) * 0.11;
+            let k = 1 + n;
+            if (wp.soot > 0.25 && torchList.length) {
+              for (let ti = 0; ti < torchList.length; ti++) {
+                const tr = torchList[ti];
+                const dx = wx - tr.x, dy = wy - (tr.y - 26);
+                if (dx*dx + dy*dy < 2200) { k *= (1 - wp.soot * 0.16); break; }
+              }
+            }
+            const ci = v * 3;
+            ca[ci]     = clamp(ca[ci] * k, 0.35, 1.05);
+            ca[ci + 1] = clamp(ca[ci + 1] * k * (stage === 9 ? 1.01 : 0.99), 0.35, 1.05);
+            ca[ci + 2] = clamp(ca[ci + 2] * k * (stage === 9 ? 1.03 : 0.97), 0.35, 1.05);
+          }
+          col.needsUpdate = true;
+          m._v76VertWeathered = true;
+        }
+      }
+    }
+
+    // Confirm V70 matte soffit stayed strictly matte (safety invariant!)
+    const soffit = W3D.root.getObjectByName('v70_matte_soffit');
+    if (soffit && soffit.material) {
+      if (stage !== 2) {
+        soffit.material.roughness = Math.max(0.94, soffit.material.roughness || 0.94);
+        soffit.material.envMapIntensity = Math.min(0.22, soffit.material.envMapIntensity || 0.22);
+        if ('clearcoat' in soffit.material) soffit.material.clearcoat = 0;
+        soffit.material.needsUpdate = true;
+      }
+      state.stats.soffitPreserved = true;
+    }
+
+    // Per-column age tinting on V69_ARCH fluted columns InstancedMesh
+    const archGroup = W3D.root.getObjectByName('v69_mughal_arch');
+    if (archGroup) {
+      const tmpC = new THREE.Color();
+      archGroup.traverse(o => {
+        if (o.isInstancedMesh && o.count > 0 && o.count < 400 && !o._v76AgedCols) {
+          for (let i = 0; i < o.count; i++) {
+            const v = 0.88 + hash2(i, stage, 444) * 0.16;
+            tmpC.setRGB(v, v * (stage === 9 ? 1.01 : 0.98), v * (stage === 9 ? 1.03 : 0.95));
+            o.setColorAt(i, tmpC);
+          }
+          if (o.instanceColor) o.instanceColor.needsUpdate = true;
+          o._v76AgedCols = true;
+        }
+      });
+    }
+  }
+
+  function buildInstancedWeathering(stage) {
+    detachSharedWeatheringMeshes();
+    state.drips.length = 0;
+    if (typeof W3D === 'undefined' || !W3D.root || !G || !G.g) return;
+    if (typeof w3dSolid !== 'function' || typeof w3dRoofed !== 'function') return;
+    const wp = getProf(stage);
+    const T_ = typeof T !== 'undefined' ? T : 32;
+    const zf = W3D.ZF || 16, zb = -(W3D.ZB || 120);
+    const rows = G.rows, cols = G.cols;
+
+    const rubblePts = [];
+    const hangPts = [];
+
+    for (let r = 1; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const h1 = hash2(c, r, 1009 + stage * 11);
+        const h2 = hash2(c, r, 2017 + stage * 19);
+        const h3 = hash2(c, r, 3023 + stage * 23);
+
+        // Floor rubble chips nestled near solid walls/corners & ledges
+        if (!w3dSolid(c, r) && w3dSolid(c, r + 1)) {
+          const nearWall = w3dSolid(c - 1, r) || w3dSolid(c + 1, r) || !w3dSolid(c - 1, r + 1) || !w3dSolid(c + 1, r + 1);
+          if (rubblePts.length < MAX_RUBBLE && ((nearWall && h1 < 0.56) || h1 < 0.14)) {
+            rubblePts.push({
+              x: c * T_ + 4 + h2 * (T_ - 8),
+              y: -(r + 1) * T_ + 1.4,
+              z: zf - 6 - h3 * 24,
+              sx: 2.6 + h1 * 4.4,
+              sy: 1.5 + h2 * 2.4,
+              sz: 2.4 + h3 * 3.8,
+              ry: h2 * TWO_PI
+            });
+          }
+          // Sand / snow corner wedge along wall-floor joints
+          if (wp.hangKind === 'wedge' && hangPts.length < MAX_HANG && (w3dSolid(c - 1, r) || w3dSolid(c + 1, r)) && h2 < 0.72) {
+            const left = w3dSolid(c - 1, r);
+            hangPts.push({
+              x: left ? c * T_ + 7 : (c + 1) * T_ - 7,
+              y: -(r + 1) * T_ + 3.2,
+              z: zb + 18 + h3 * 55,
+              sx: 12 + h1 * 10, sy: 6 + h2 * 7, sz: 14 + h3 * 12,
+              rz: left ? -0.35 : 0.35
+            });
+          }
+        }
+
+        // Ceiling drips & alpha-mapped hanging weathering accents (FIXED negative Three.js Y!)
+        if (!w3dSolid(c, r) && w3dSolid(c, r - 1)) {
+          if (state.drips.length < 48 && h1 < 0.24) {
+            state.drips.push({ x: c * T_ + 6 + h2 * (T_ - 12), y: r * T_ + 2, r, c });
+          }
+          if ((wp.hangKind === 'vine' || wp.hangKind === 'tab') && hangPts.length < MAX_HANG && h2 < (wp.hangKind === 'vine' ? 0.42 : 0.24)) {
+            const len = wp.hangKind === 'vine' ? (22 + h3 * 38) : (12 + h3 * 14);
+            hangPts.push({
+              x: c * T_ + 5 + h1 * (T_ - 10),
+              y: -r * T_ - len * 0.45, // FIXED: Three.js world Y is -2D_Y!
+              z: zf - 8 - h3 * 42,
+              sx: wp.hangKind === 'vine' ? (11 + h2 * 9) : (12 + h1 * 9),
+              sy: len,
+              sz: 1.0,
+              rz: (h2 - 0.5) * 0.14
+            });
+          }
+        }
+      }
+    }
+
+    const dummy = new THREE.Object3D();
+    if (rubblePts.length > 0) {
+      const rGeo = new THREE.DodecahedronGeometry(1, 0);
+      // Dedicated matte stone-chip material matched to stage hue (avoids missing vertexColors blackening!)
+      const rMat = new THREE.MeshStandardMaterial({
+        color: wp.rubbleCol,
+        roughness: stage === 3 || stage === 10 ? 0.68 : 0.90,
+        metalness: 0.02,
+        envMapIntensity: stage === 8 ? 0.42 : 0.58
+      });
+      const inst = new THREE.InstancedMesh(rGeo, rMat, rubblePts.length);
+      inst.name = 'v76_rubble_inst';
+      inst.castShadow = false;
+      inst.receiveShadow = true;
+      inst.renderOrder = 2;
+      const tmpRc = new THREE.Color();
+      for (let i = 0; i < rubblePts.length; i++) {
+        const pt = rubblePts[i];
+        dummy.position.set(pt.x, pt.y, pt.z);
+        dummy.rotation.set(pt.ry * 0.3, pt.ry, 0);
+        dummy.scale.set(pt.sx, pt.sy, pt.sz);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+        const shade = 0.78 + hash2(i, stage, 733) * 0.34;
+        tmpRc.setRGB(shade, shade * 0.98, shade * 0.95);
+        inst.setColorAt(i, tmpRc);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      W3D.root.add(inst);
+      state.rubbleMesh = inst;
+    }
+
+    if (hangPts.length > 0) {
+      let hGeo, hMat;
+      if (wp.hangKind === 'wedge') {
+        hGeo = new THREE.ConeGeometry(0.9, 1.0, 5);
+        hMat = new THREE.MeshStandardMaterial({
+          color: wp.hangCol,
+          roughness: 0.88,
+          metalness: 0.0
+        });
+      } else {
+        const ht = makeHangTexture(wp.hangKind);
+        state.hangTex = ht.tex;
+        state.hangCanvas = ht.can;
+        hGeo = new THREE.PlaneGeometry(1, 1);
+        hMat = new THREE.MeshStandardMaterial({
+          color: wp.hangCol,
+          map: ht.tex,
+          alphaTest: 0.35,
+          transparent: false,
+          roughness: 0.92,
+          metalness: 0.0,
+          side: THREE.DoubleSide
+        });
+      }
+      const inst = new THREE.InstancedMesh(hGeo, hMat, hangPts.length);
+      inst.name = 'v76_hang_inst';
+      inst.castShadow = false;
+      inst.receiveShadow = true;
+      inst.renderOrder = 2;
+      for (let i = 0; i < hangPts.length; i++) {
+        const pt = hangPts[i];
+        dummy.position.set(pt.x, pt.y, pt.z);
+        dummy.rotation.set(0, 0, pt.rz || 0);
+        dummy.scale.set(pt.sx, pt.sy, pt.sz);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      W3D.root.add(inst);
+      state.hangMesh = inst;
+    }
+
+    state.stats.rubbleCount = rubblePts.length;
+    state.stats.hangCount = hangPts.length;
+  }
+
+  // --------------------------------------------------------------------------
+  // 4. ORGANIC PUDDLE/POLISH FLOOR REFLECTIONS + ANIMATED WATER CAUSTICS
+  // --------------------------------------------------------------------------
+  function drawFloorLightPools() {
+    if (typeof G === 'undefined' || !G || typeof X === 'undefined' || !X) return;
+    if (typeof w3dSolid !== 'function') return;
+    const wp = getProf(G.stage);
+    if (wp.reflAmt <= 0.01) return;
+    const T_ = typeof T !== 'undefined' ? T : 32;
+    const cx = typeof camx === 'number' ? camx : 0;
+    const W_ = typeof W !== 'undefined' ? W : 960;
+    const sources = [];
+    if (Array.isArray(G.torches)) for (const t of G.torches) sources.push(t);
+    if (Array.isArray(G.braziers)) for (const b of G.braziers) sources.push(b);
+
+    X.save();
+    X.globalCompositeOperation = 'lighter';
+    let drawn = 0;
+    for (let i = 0; i < sources.length; i++) {
+      const s = sources[i];
+      if (!s || s.x < cx - 80 || s.x > cx + W_ + 80) continue;
+      const col = Math.floor(s.x / T_);
+      const r0 = Math.floor(s.y / T_);
+      let floorR = -1;
+      for (let r = r0; r <= Math.min(G.rows - 1, r0 + 4); r++) {
+        if (w3dSolid(col, r)) { floorR = r; break; }
+      }
+      if (floorR < 0) continue;
+      const fy = floorR * T_ + 1.5;
+      const distK = clamp(1 - Math.abs(fy - s.y) / (T_ * 4.2), 0.25, 1.0);
+      const flk = 0.88 + Math.sin((typeof gt === 'number' ? gt : 0) * 11 + i * 2.7) * 0.12;
+      const rad = (24 + wp.reflAmt * 62) * distK;
+      const alpha = wp.reflAmt * distK * flk * 0.55;
+
+      let cL = col, cR = col;
+      while (cL > 0 && w3dSolid(cL - 1, floorR) && !w3dSolid(cL - 1, floorR - 1)) cL--;
+      while (cR < G.cols - 1 && w3dSolid(cR + 1, floorR) && !w3dSolid(cR + 1, floorR - 1)) cR++;
+      const xL = cL * T_, xR = (cR + 1) * T_;
+
+      X.save();
+      X.beginPath();
+      X.rect(xL, fy - 5, xR - xL, 11);
+      X.clip();
+      const g = X.createRadialGradient(s.x, fy, 1, s.x, fy, rad);
+      g.addColorStop(0, `rgba(${wp.reflCol},${alpha.toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(${wp.reflCol},${(alpha * 0.32).toFixed(3)})`);
+      g.addColorStop(1, `rgba(${wp.reflCol},0)`);
+      X.fillStyle = g;
+      X.beginPath();
+      X.ellipse(s.x, fy, rad, 4.2, 0, 0, TWO_PI);
+      X.fill();
+      X.strokeStyle = 'rgba(0,0,0,0.35)';
+      X.lineWidth = 1.4;
+      for (let jc = Math.floor((s.x - rad) / T_); jc <= Math.ceil((s.x + rad) / T_); jc++) {
+        const jx = jc * T_;
+        X.beginPath(); X.moveTo(jx, fy - 4); X.lineTo(jx, fy + 4); X.stroke();
+      }
+      X.restore();
+      drawn++;
+    }
+    X.restore();
+    state.stats.reflPoolsDrawn = drawn;
+  }
+
+  // Animated water-reflected caustics on S0 (Ravi), S3 (Stepwell), S9 (Ice), S10 (Monsoon)
+  function drawAnimatedCaustics() {
+    if (typeof G === 'undefined' || !G || typeof X === 'undefined' || !X) return;
+    if (typeof w3dSolid !== 'function' || typeof w3dRoofed !== 'function') return;
+    const wp = getProf(G.stage);
+    if (wp.causticAmt <= 0.005) return;
+
+    const T_ = typeof T !== 'undefined' ? T : 32;
+    const cx = typeof camx === 'number' ? camx : 0;
+    const W_ = typeof W !== 'undefined' ? W : 960;
+    const tm = typeof gt === 'number' ? gt : 0;
+    const cStart = Math.max(0, Math.floor(cx / T_) - 1);
+    const cEnd = Math.min(G.cols - 1, Math.ceil((cx + W_) / T_) + 1);
+    let drawn = 0;
+
+    X.save();
+    X.globalCompositeOperation = 'lighter';
+    X.lineCap = 'round';
+    for (let r = 1; r < G.rows - 1; r++) {
+      for (let c = cStart; c <= cEnd; c++) {
+        if (!w3dSolid(c, r + 1) || !w3dRoofed(c, r)) continue;
+        // Skip open window spans so caustics never float over the sky!
+        if ((((c % 5) + 5) % 5 === 2 || ((c % 5) + 5) % 5 === 3) && G.stage !== 3 && G.stage !== 10) continue;
+        const x = c * T_, yBot = (r + 1) * T_;
+        const wave = Math.sin(tm * 1.9 + c * 0.85 + r * 1.3) * 0.5 + 0.5;
+        const wave2 = Math.cos(tm * 1.4 - c * 0.65) * 0.5 + 0.5;
+        const a = wp.causticAmt * (0.45 + wave * 0.55);
+        X.strokeStyle = `rgba(${wp.causticCol},${a.toFixed(3)})`;
+        X.lineWidth = 1.6 + wave2 * 1.4;
+        const y0 = yBot - 6 - wave * 18;
+        X.beginPath();
+        X.moveTo(x + 2, y0);
+        X.quadraticCurveTo(x + T_ * 0.5, y0 - 8 * wave2 + 4, x + T_ - 2, yBot - 8 - wave2 * 16);
+        X.stroke();
+        drawn++;
+      }
+    }
+    X.restore();
+    state.stats.causticsDrawn = drawn;
+  }
+
+  // Rising thermal heat-haze shimmer ribbons above active torches & braziers (S0, S4, S6, S8, S11)
+  function drawThermalHeatHaze() {
+    if (typeof G === 'undefined' || !G || typeof X === 'undefined' || !X) return;
+    const wp = getProf(G.stage);
+    if (!wp.heatHaze) return;
+    const cx = typeof camx === 'number' ? camx : 0;
+    const W_ = typeof W !== 'undefined' ? W : 960;
+    const tm = typeof gt === 'number' ? gt : 0;
+    const sources = [];
+    if (Array.isArray(G.torches)) for (const t of G.torches) sources.push(t);
+    if (Array.isArray(G.braziers)) for (const b of G.braziers) sources.push(b);
+
+    X.save();
+    X.globalCompositeOperation = 'lighter';
+    let drawn = 0;
+    for (let i = 0; i < sources.length; i++) {
+      const s = sources[i];
+      if (!s || s.x < cx - 40 || s.x > cx + W_ + 40) continue;
+      for (let b = 0; b < 2; b++) {
+        const phase = tm * 3.8 + i * 1.7 + b * 2.1;
+        const sx = s.x + Math.sin(phase) * (2.6 + b * 1.4);
+        const sy = s.y - 18 - b * 12;
+        const rx = 5.5 + b * 2.4;
+        const ry = 8 + b * 3;
+        X.fillStyle = `rgba(255,222,168,${(0.055 - b * 0.018).toFixed(3)})`;
+        X.beginPath();
+        X.ellipse(sx, sy, rx, ry, Math.sin(phase * 0.7) * 0.18, 0, TWO_PI);
+        X.fill();
+      }
+      drawn++;
+    }
+    X.restore();
+    state.stats.heatHazeDrawn = drawn;
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. ZERO-ALLOC REACTIVE SURFACE PARTICLES (GRIT, DRIPS, WISPS, FOOTSTEPS)
+  // --------------------------------------------------------------------------
+  function findFloorBelow(x, y) {
+    if (!G || !G.g || typeof w3dSolid !== 'function') return 9999;
+    const T_ = typeof T !== 'undefined' ? T : 32;
+    const c = clamp(Math.floor(x / T_), 0, G.cols - 1);
+    const r0 = Math.max(0, Math.floor(y / T_));
+    for (let r = r0; r < G.rows; r++) if (w3dSolid(c, r)) return r * T_;
+    return 9999;
+  }
+
+  function tickParticles(dt) {
+    if (typeof G === 'undefined' || !G || typeof P === 'undefined' || !P) return;
+    const d = Math.min(0.05, dt || 1/60);
+    const wp = getProf(G.stage);
+    const cx = typeof camx === 'number' ? camx : 0;
+    const W_ = typeof W !== 'undefined' ? W : 960;
+    const cy = typeof camy === 'number' ? camy : 0;
+    const H_ = typeof H !== 'undefined' ? H : 540;
+
+    const shaking = (typeof shake === 'number' && shake > 0.06);
+    state.ambientTimer -= d * (shaking ? 5.5 : 1.0);
+    if (state.ambientTimer <= 0 && state.drips.length > 0) {
+      state.ambientTimer = 0.28 + Math.random() * 0.42;
+      const anchor = state.drips[Math.floor(Math.random() * state.drips.length)];
+      if (anchor && anchor.x > cx - 40 && anchor.x < cx + W_ + 40 && anchor.y > cy - 40 && anchor.y < cy + H_ + 40) {
+        const fy = findFloorBelow(anchor.x, anchor.y + 4);
+        if (wp.drip && Math.random() < 0.65) {
+          spawnV76(1, anchor.x, anchor.y, (Math.random() - 0.5) * 4, 30, 1.8, 1.6, wp.dripCol + '0.78)', 0.78, fy);
+        } else {
+          spawnV76(0, anchor.x + (Math.random() - 0.5) * 14, anchor.y, (Math.random() - 0.5) * 14, 18, 1.4, 1.1 + Math.random() * 1.1, wp.stepCol, 0.52, fy);
+        }
+      }
+    }
+
+    if (wp.wispAmt > 0.05 && Math.random() < d * 3.8) {
+      const wx = cx + Math.random() * W_;
+      const wy = cy + 60 + Math.random() * (H_ - 90);
+      const fy = findFloorBelow(wx, wy);
+      if (fy < 9000 && fy - wy < 140) {
+        spawnV76(3, wx, fy - 4 - Math.random() * 10, (G.stage === 8 || G.stage === 9 ? -46 : 16) + Math.random() * 14, -1 - Math.random() * 3, 2.2 + Math.random() * 1.6, 18 + Math.random() * 20, wp.wispCol, wp.wispAmt, fy);
+      }
+    }
+
+    const justLanded = !state.prevGround && P.ground;
+    state.prevGround = !!P.ground;
+    if (justLanded && P.hp > 0) {
+      for (let i = 0; i < 7; i++) {
+        const ang = (Math.random() - 0.5) * 2.2;
+        spawnV76(4, P.x + (Math.random() - 0.5) * 14, P.y + P.h - 2, ang * 48, -28 - Math.random() * 44, 0.45 + Math.random() * 0.25, 1.4 + Math.random() * 1.5, wp.stepCol, 0.72, P.y + P.h);
+      }
+    } else if (P.ground && (Math.abs(P.vx) > 2.2 || P._skidT > 0)) {
+      state.stepTimer -= d;
+      if (state.stepTimer <= 0) {
+        state.stepTimer = P._skidT > 0 ? 0.04 : 0.14;
+        const cnt = P._skidT > 0 ? 3 : 2;
+        for (let i = 0; i < cnt; i++) {
+          spawnV76(4, P.x - (P.dir || 1) * 4 + (Math.random() - 0.5) * 8, P.y + P.h - 1, -(P.vx || 0) * 10 + (Math.random() - 0.5) * 18, -14 - Math.random() * 24, 0.34 + Math.random() * 0.2, 1.2 + Math.random() * 1.2, wp.stepCol, 0.58, P.y + P.h);
+        }
+      }
+    }
+
+    let active = 0;
+    for (let i = 0; i < PARTICLE_POOL; i++) {
+      const p = state.particles[i];
+      if (!p.active) continue;
+      p.life += d;
+      if (p.life >= p.maxLife) { p.active = false; continue; }
+      if (p.kind === 0 || p.kind === 4) {
+        p.vy += (p.kind === 4 ? 190 : 120) * d;
+        p.x += p.vx * d; p.y += p.vy * d;
+        if (p.y >= p.floorY) { p.y = p.floorY; p.vy *= -0.25; p.vx *= 0.6; }
+      } else if (p.kind === 1) {
+        p.vy += 280 * d; p.y += p.vy * d;
+        if (p.y >= p.floorY) { p.kind = 2; p.y = p.floorY; p.life = 0; p.maxLife = 0.34; p.sz = 3; }
+      } else if (p.kind === 2) {
+        p.sz += 28 * d;
+      } else if (p.kind === 3) {
+        p.x += p.vx * d; p.y += p.vy * d;
+      }
+      active++;
+    }
+    state.stats.particlesActive = active;
+  }
+
+  function renderParticles(ctx) {
+    const c = ctx || (typeof X !== 'undefined' ? X : null);
+    if (!c) return;
+    c.save();
+    for (let i = 0; i < PARTICLE_POOL; i++) {
+      const p = state.particles[i];
+      if (!p.active) continue;
+      const u = p.life / p.maxLife;
+      const fade = (p.kind === 3 ? Math.sin(u * Math.PI) : (1 - u)) * p.alpha;
+      if (fade <= 0.02) continue;
+      c.globalAlpha = fade;
+      if (p.kind === 1) {
+        c.fillStyle = p.col;
+        c.fillRect(p.x - 0.8, p.y - 3.5, 1.6, 5.2);
+      } else if (p.kind === 2) {
+        c.strokeStyle = p.col;
+        c.lineWidth = 1.1;
+        c.beginPath();
+        c.ellipse(p.x, p.y, p.sz, p.sz * 0.28, 0, 0, TWO_PI);
+        c.stroke();
+      } else if (p.kind === 3) {
+        c.fillStyle = p.col + fade.toFixed(3) + ')';
+        c.globalAlpha = 1;
+        c.beginPath();
+        c.ellipse(p.x, p.y, p.sz, p.sz * 0.22, 0, 0, TWO_PI);
+        c.fill();
+      } else {
+        c.fillStyle = p.col;
+        c.fillRect(p.x - p.sz * 0.5, p.y - p.sz * 0.5, p.sz, p.sz);
+      }
+    }
+    c.restore();
+  }
+
+  // --------------------------------------------------------------------------
+  // 6. POST-BUILD & INSTALL (IDEMPOTENT)
+  // --------------------------------------------------------------------------
+  function postBuildV76() {
+    if (typeof G === 'undefined' || !G) return;
+    const st = G.stage;
+    state.builtStage = st;
+    state.stats.stage = st;
+    applyFloorSpecularAndVertexWeathering(st);
+    buildInstancedWeathering(st);
+    attachDetailMapsToReadyStrips(st);
+  }
+
+  function install() {
+    if (state.installed) return API;
+
+    if (typeof w3dPaintWall === 'function') {
+      state.orig.w3dPaintWall = w3dPaintWall;
+      w3dPaintWall = function (a0, a1, th) {
+        const res = state.orig.w3dPaintWall(a0, a1, th);
+        paintMacroWallWeathering(a0, a1);
+        return res;
+      };
+    }
+
+    if (typeof w3dBuild === 'function') {
+      state.orig.w3dBuild = w3dBuild;
+      w3dBuild = function () {
+        detachStripDetailMaps();
+        detachSharedWeatheringMeshes();
+        const res = state.orig.w3dBuild();
+        postBuildV76();
+        return res;
+      };
+    }
+
+    if (typeof w3dDraw === 'function') {
+      state.orig.w3dDraw = w3dDraw;
+      w3dDraw = function (c0, c1, cx, cy) {
+        const ok = state.orig.w3dDraw(c0, c1, cx, cy);
+        if (G && state.builtStage !== G.stage) {
+          postBuildV76();
+        } else if (G) {
+          attachDetailMapsToReadyStrips(G.stage);
+        }
+        return ok;
+      };
+    }
+
+    if (typeof drawPlanarReflections === 'function') {
+      state.orig.drawPlanarReflections = drawPlanarReflections;
+      drawPlanarReflections = function () {
+        const res = state.orig.drawPlanarReflections();
+        drawFloorLightPools();
+        drawAnimatedCaustics();
+        return res;
+      };
+    }
+
+    if (window.V69_FX && typeof window.V69_FX.update === 'function') {
+      state.orig.fxUpdate = window.V69_FX.update;
+      window.V69_FX.update = function (dt) {
+        tickParticles(dt);
+        return state.orig.fxUpdate.apply(this, arguments);
+      };
+    }
+
+    if (window.V69_FX && typeof window.V69_FX.renderVFX === 'function') {
+      state.orig.fxRender = window.V69_FX.renderVFX;
+      window.V69_FX.renderVFX = function (ctx) {
+        const res = state.orig.fxRender.apply(this, arguments);
+        drawThermalHeatHaze();
+        renderParticles(ctx);
+        return res;
+      };
+    }
+
+    if (typeof W3D !== 'undefined' && W3D.root && G) {
+      postBuildV76();
+    }
+
+    state.installed = true;
+    return API;
+  }
+
+  const API = {
+    version: '76.0',
+    WEATHER_PROFILES,
+    install,
+    rebuild: postBuildV76,
+    stats: () => ({
+      installed: state.installed,
+      builtStage: state.builtStage,
+      detailCacheStages: Array.from(state.detailCache.keys()),
+      drips: state.drips.length,
+      v76: Object.assign({}, state.stats)
+    })
+  };
+
+  window.V76_WEATHERING = API;
+})();
+window.V76_WEATHERING.install();
 </script>
 
 
